@@ -247,7 +247,7 @@ export default function PhotoManager({
         {photos.map((photo) => (
           <div
             key={photo.id}
-            className="flex flex-col gap-5 py-7 sm:flex-row sm:gap-6"
+            className="cv-row flex flex-col gap-5 py-7 sm:flex-row sm:gap-6"
           >
             <Image
               src={photo.cloudinary_url}

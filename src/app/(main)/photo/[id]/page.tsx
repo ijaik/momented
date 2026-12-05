@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import ExifSpecGrid, { hasPhotoExif } from "@/components/photos/ExifSpecGrid";
 import PhotoDetailView from "@/components/photos/PhotoDetailView";
+import RelatedPhotos from "@/components/photos/RelatedPhotos";
 import JsonLd from "@/components/seo/JsonLd";
-import type { ReferenceLink } from "@/components/ui/ReferenceRow";
+import ReferenceRow, { type ReferenceLink } from "@/components/ui/ReferenceRow";
 import Skeleton from "@/components/ui/Skeleton";
 import { siteConfig } from "@/config/site";
 import {
@@ -132,6 +134,33 @@ async function PhotoDetailContent({
       kind: "Series" as const,
     })),
   ];
+  const detailsSlot = (
+    <>
+      <section aria-label="Photograph exposure details">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="editorial-label text-muted font-medium">Details</h2>
+          {hasPhotoExif(typedPhoto) && (
+            <span className="text-[11px] font-mono uppercase tracking-wider text-muted font-medium">
+              EXIF recorded
+            </span>
+          )}
+        </div>
+        <ExifSpecGrid photo={typedPhoto} />
+      </section>
+      {references.length > 0 && (
+        <section aria-label="Related collections">
+          <h2 className="mb-2 editorial-label text-muted font-medium">
+            Part of
+          </h2>
+          <ul className="divide-y divide-line/60 border-y border-line/60">
+            {references.map((ref) => (
+              <ReferenceRow key={`${ref.kind}-${ref.id}`} link={ref} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
   return (
     <>
       <JsonLd
@@ -161,11 +190,13 @@ async function PhotoDetailContent({
       <PhotoDetailView
         photo={typedPhoto}
         displayDate={displayDate}
-        references={references}
-        relatedPhotos={relatedPhotos}
+        detailsSlot={detailsSlot}
         prevPhoto={adjacent.prev}
         nextPhoto={adjacent.next}
       />
+      {relatedPhotos && relatedPhotos.length > 0 && (
+        <RelatedPhotos photos={relatedPhotos} />
+      )}
     </>
   );
 }

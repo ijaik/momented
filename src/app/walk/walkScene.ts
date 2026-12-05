@@ -39,8 +39,10 @@ interface FrameEntry {
   w: number;
   url: string;
   printMat: THREE.MeshBasicMaterial;
+  labelMat: THREE.MeshBasicMaterial;
   texState: "unloaded" | "loading" | "loaded" | "error";
   tex: THREE.Texture | null;
+  labelTex: THREE.CanvasTexture | null;
 }
 type WalkMode =
   | { kind: "intro"; startTime: number }
@@ -66,6 +68,8 @@ function createGradientTexture(
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
   return tex;
 }
 function fitCanvasText(
@@ -248,6 +252,7 @@ export function createWalkSceneController(
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(theme.bgColor);
   scene.fog = new THREE.Fog(theme.bgColor, 10, 44);
+  let isNarrowViewport = window.innerWidth < 820;
   const initialAspect = window.innerWidth / window.innerHeight;
   let minS = getMinWalkS(initialAspect);
   const camera = new THREE.PerspectiveCamera(
@@ -269,23 +274,26 @@ export function createWalkSceneController(
     side: THREE.DoubleSide,
   });
   const frameMat = new THREE.MeshBasicMaterial({ color: theme.frameColor });
+  const sharedFrameGeo = new THREE.BoxGeometry(1, 1, 1);
+  const sharedPlaneGeo = new THREE.PlaneGeometry(1, 1);
   const disposables: { dispose: () => void }[] = [
     wallMat,
     floorMat,
     ceilingMat,
     frameMat,
+    sharedFrameGeo,
+    sharedPlaneGeo,
   ];
   const interactiveMeshes: THREE.Mesh[] = [];
   const frameEntries = new Map<number, FrameEntry>();
-  const labelUpdaters: ((dark: boolean) => void)[] = [];
   const loader = new THREE.TextureLoader();
   loader.crossOrigin = "anonymous";
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const texAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const maxWalkS = getMaxWalkS(photos.length);
   let mode: WalkMode = { kind: "intro", startTime: performance.now() };
   let sCoord = minS;
   let targetS = minS;
-  let pose: CameraPose = getWalkPoseForS(sCoord, window.innerWidth < 820);
+  let pose: CameraPose = getWalkPoseForS(sCoord, isNarrowViewport);
   let glideStart: {
     startTime: number;
     duration: number;
@@ -317,44 +325,24 @@ export function createWalkSceneController(
     const maxLoadS = centerS + TEXTURE_LOAD_AHEAD_S;
     const minKeepS = centerS - TEXTURE_UNLOAD_BEHIND_S;
     const maxKeepS = centerS + TEXTURE_UNLOAD_AHEAD_S;
+    const toLoad: FrameEntry[] = [];
     for (const entry of frameEntries.values()) {
       if (entry.s >= minLoadS && entry.s <= maxLoadS) {
-        if (entry.texState === "unloaded") {
-          entry.texState = "loading";
-          loader.load(
-            entry.url,
-            (tex) => {
-              if (disposed) {
-                tex.dispose();
-                return;
-              }
-              if (
-                entry.s < lastTexSyncS - TEXTURE_UNLOAD_BEHIND_S ||
-                entry.s > lastTexSyncS + TEXTURE_UNLOAD_AHEAD_S
-              ) {
-                tex.dispose();
-                entry.texState = "unloaded";
-                return;
-              }
-              tex.colorSpace = THREE.SRGBColorSpace;
-              tex.anisotropy = maxAniso;
-              entry.tex = tex;
-              entry.texState = "loaded";
-              entry.printMat.color.setHex(0xffffff);
-              entry.printMat.map = tex;
-              entry.printMat.needsUpdate = true;
-              scheduleRender();
-            },
-            undefined,
-            () => {
-              if (disposed) return;
-              entry.texState = "error";
-              entry.printMat.color.setHex(getThemeColors(isDark).errorColor);
-              entry.printMat.needsUpdate = true;
-              scheduleRender();
-            },
-          );
+        if (!entry.labelTex) {
+          const labelCanvas = document.createElement("canvas");
+          labelCanvas.width = LABEL_CANVAS_W;
+          labelCanvas.height = LABEL_CANVAS_H;
+          const labelCtx = labelCanvas.getContext("2d");
+          if (labelCtx) drawLabelCanvas(labelCtx, entry.photo, isDark);
+          const labelTex = new THREE.CanvasTexture(labelCanvas);
+          labelTex.colorSpace = THREE.SRGBColorSpace;
+          labelTex.anisotropy = texAniso;
+          entry.labelTex = labelTex;
+          entry.labelMat.map = labelTex;
+          entry.labelMat.visible = true;
+          entry.labelMat.needsUpdate = true;
         }
+        if (entry.texState === "unloaded") toLoad.push(entry);
       } else if (entry.s < minKeepS || entry.s > maxKeepS) {
         if (entry.texState === "loaded" && entry.tex) {
           entry.tex.dispose();
@@ -364,7 +352,51 @@ export function createWalkSceneController(
           entry.printMat.needsUpdate = true;
           entry.texState = "unloaded";
         }
+        if (entry.labelTex) {
+          entry.labelTex.dispose();
+          entry.labelTex = null;
+          entry.labelMat.map = null;
+          entry.labelMat.visible = false;
+          entry.labelMat.needsUpdate = true;
+        }
       }
+    }
+    toLoad.sort((a, b) => Math.abs(a.s - centerS) - Math.abs(b.s - centerS));
+    for (const entry of toLoad) {
+      entry.texState = "loading";
+      loader.load(
+        entry.url,
+        (tex) => {
+          if (disposed) {
+            tex.dispose();
+            return;
+          }
+          if (
+            entry.s < lastTexSyncS - TEXTURE_UNLOAD_BEHIND_S ||
+            entry.s > lastTexSyncS + TEXTURE_UNLOAD_AHEAD_S
+          ) {
+            tex.dispose();
+            entry.texState = "unloaded";
+            return;
+          }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = texAniso;
+          entry.tex = tex;
+          entry.texState = "loaded";
+          entry.printMat.color.setHex(0xffffff);
+          entry.printMat.map = tex;
+          entry.printMat.needsUpdate = true;
+          scheduleRender();
+        },
+        undefined,
+        () => {
+          if (disposed) return;
+          entry.texState = "error";
+          entry.printMat.color.setHex(getThemeColors(isDark).errorColor);
+          entry.printMat.needsUpdate = true;
+          scheduleRender();
+        },
+      );
     }
   };
   const buildCorridor = (endS: number) => {
@@ -426,45 +458,31 @@ export function createWalkSceneController(
         pt.cz + wallOffset * pt.nz,
       );
       group.lookAt(pt.cx, 0, pt.cz);
-      const frameGeo = track(new THREE.BoxGeometry(w + 0.07, h + 0.07, 0.05));
-      const frame = new THREE.Mesh(frameGeo, frameMat);
+      const frame = new THREE.Mesh(sharedFrameGeo, frameMat);
+      frame.scale.set(w + 0.07, h + 0.07, 0.05);
       frame.position.set(0, PY, 0.045);
       group.add(frame);
       const optimizedUrl = buildCloudinaryUrl(photo.cloudinary_url, [
         "f_auto",
         "q_auto",
-        "w_1200",
+        isNarrowViewport ? "w_800" : "w_1200",
       ]);
-      const printGeo = track(new THREE.PlaneGeometry(w, h));
       const printMat = track(
         new THREE.MeshBasicMaterial({
           color: getThemeColors(isDark).placeholderColor,
         }),
       );
-      const printMesh = new THREE.Mesh(printGeo, printMat);
+      const printMesh = new THREE.Mesh(sharedPlaneGeo, printMat);
+      printMesh.scale.set(w, h, 1);
       printMesh.position.set(0, PY, 0.072);
       group.add(printMesh);
-      const labelCanvas = document.createElement("canvas");
-      labelCanvas.width = LABEL_CANVAS_W;
-      labelCanvas.height = LABEL_CANVAS_H;
-      const labelCtx = labelCanvas.getContext("2d");
-      if (labelCtx) drawLabelCanvas(labelCtx, photo, isDark);
-      const labelTex = track(new THREE.CanvasTexture(labelCanvas));
-      labelTex.colorSpace = THREE.SRGBColorSpace;
-      labelTex.anisotropy = maxAniso;
-      labelUpdaters.push((dark: boolean) => {
-        if (labelCtx) {
-          drawLabelCanvas(labelCtx, photo, dark);
-          labelTex.needsUpdate = true;
-        }
-      });
       const labelW = Math.min(w, 0.88);
       const labelH = (labelW * LABEL_CANVAS_H) / LABEL_CANVAS_W;
-      const labelGeo = track(new THREE.PlaneGeometry(labelW, labelH));
       const labelMat = track(
-        new THREE.MeshBasicMaterial({ map: labelTex, transparent: true }),
+        new THREE.MeshBasicMaterial({ transparent: true, visible: false }),
       );
-      const labelMesh = new THREE.Mesh(labelGeo, labelMat);
+      const labelMesh = new THREE.Mesh(sharedPlaneGeo, labelMat);
+      labelMesh.scale.set(labelW, labelH, 1);
       labelMesh.position.set(0, PY - h / 2 - labelH / 2 - 0.12, 0.02);
       group.add(labelMesh);
       scene.add(group);
@@ -476,8 +494,10 @@ export function createWalkSceneController(
         w,
         url: optimizedUrl || photo.cloudinary_url,
         printMat,
+        labelMat,
         texState: "unloaded",
         tex: null,
+        labelTex: null,
       };
       printMesh.userData = entry;
       frame.userData = entry;
@@ -600,23 +620,21 @@ export function createWalkSceneController(
   const focusFrame = (index: number) => {
     const entry = frameEntries.get(index);
     if (!entry) return;
-    const isPortrait = window.innerWidth < 820;
     mode = { kind: "focus", index: entry.index };
     if (atEnd) {
       atEnd = false;
       callbacks.onAtEndChange(false);
     }
     startGlideTo(
-      getFocusPoseForFrame(entry.s, entry.side, entry.w, isPortrait),
+      getFocusPoseForFrame(entry.s, entry.side, entry.w, isNarrowViewport),
       950,
     );
   };
   const stepBack = () => {
     mode = { kind: "walk" };
-    const isPortrait = window.innerWidth < 820;
     const clampedS = clampWalkS(sCoord, maxWalkS, minS);
     targetS = clampedS;
-    startGlideTo(getWalkPoseForS(clampedS, isPortrait), 950);
+    startGlideTo(getWalkPoseForS(clampedS, isNarrowViewport), 950);
   };
   const navigateAdjacent = (direction: 1 | -1) => {
     if (mode.kind !== "focus") return;
@@ -628,10 +646,9 @@ export function createWalkSceneController(
     mode = { kind: "walk" };
     atEnd = false;
     callbacks.onAtEndChange(false);
-    const isPortrait = window.innerWidth < 820;
     const startS = minS + 0.6;
     targetS = startS;
-    startGlideTo(getWalkPoseForS(startS, isPortrait), 1100);
+    startGlideTo(getWalkPoseForS(startS, isNarrowViewport), 1100);
   };
   const handleVisibilityChange = () => {
     if (document.hidden) cancelScheduledFrame();
@@ -640,6 +657,7 @@ export function createWalkSceneController(
   const handleResize = () => {
     const width = window.innerWidth;
     const height = window.innerHeight;
+    isNarrowViewport = width < 820;
     const aspect = width / height;
     camera.aspect = aspect;
     camera.fov = getWalkCameraFov(aspect);
@@ -681,8 +699,16 @@ export function createWalkSceneController(
           entry.printMat.color.setHex(nextTheme.placeholderColor);
         else if (entry.texState === "error")
           entry.printMat.color.setHex(nextTheme.errorColor);
+        if (entry.labelTex) {
+          const ctx = (entry.labelTex.image as HTMLCanvasElement)?.getContext(
+            "2d",
+          );
+          if (ctx) {
+            drawLabelCanvas(ctx, entry.photo, dark);
+            entry.labelTex.needsUpdate = true;
+          }
+        }
       }
-      for (const updateLabel of labelUpdaters) updateLabel(dark);
       scheduleRender();
     },
     handleWheel(e) {
@@ -718,9 +744,13 @@ export function createWalkSceneController(
       if (isDragging) {
         const now = performance.now();
         pointerHistory.push({ x: e.clientX, y: e.clientY, time: now });
-        pointerHistory = pointerHistory.filter((p) => now - p.time <= 120);
-        const isMobile = window.innerWidth < 820;
-        const factor = isMobile ? 0.048 : 0.024;
+        while (
+          pointerHistory.length > 0 &&
+          now - pointerHistory[0].time > 120
+        ) {
+          pointerHistory.shift();
+        }
+        const factor = isNarrowViewport ? 0.048 : 0.024;
         const delta = getAxisDragDelta(dx, dy);
         targetS = clampWalkS(
           pointerDown.targetS + delta * factor,
@@ -746,8 +776,7 @@ export function createWalkSceneController(
         const delta = getAxisDragDelta(last.x - first.x, last.y - first.y);
         const velocity = delta / dt;
         if (Math.abs(velocity) > 0.35) {
-          const isMobile = window.innerWidth < 820;
-          const momentumFactor = isMobile ? 2.8 : 1.4;
+          const momentumFactor = isNarrowViewport ? 2.8 : 1.4;
           targetS = clampWalkS(
             targetS + velocity * momentumFactor,
             maxWalkS,
@@ -824,7 +853,10 @@ export function createWalkSceneController(
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       wallMat.map?.dispose();
       floorMat.map?.dispose();
-      for (const entry of frameEntries.values()) entry.tex?.dispose();
+      for (const entry of frameEntries.values()) {
+        entry.tex?.dispose();
+        entry.labelTex?.dispose();
+      }
       for (const item of disposables) item.dispose();
       frameEntries.clear();
       renderer.dispose();

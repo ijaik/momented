@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import ExifSpecGrid from "@/components/photos/ExifSpecGrid";
 import JsonLd from "@/components/seo/JsonLd";
 import SeriesCarousel from "@/components/series/SeriesCarousel";
 import CoverCard from "@/components/ui/CoverCard";
@@ -100,8 +101,11 @@ async function SeriesDetailContent({
             seriesDescription={series.description}
             photos={sortedPhotos}
             createdAt={displayDate}
+            detailSlots={sortedPhotos.map((photo) => (
+              <ExifSpecGrid key={photo.id} photo={photo} compact />
+            ))}
           />
-          <div className="mt-16 border-t border-line/70 pt-12">
+          <div className="cv-section mt-16 border-t border-line/70 pt-12">
             <h2 className="font-serif text-2xl tracking-tight text-ink sm:text-3xl">
               Frames in this Series
             </h2>
@@ -122,6 +126,7 @@ async function SeriesDetailContent({
                     }}
                     href={`/photo/${photo.id}`}
                     size="compact"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 420px"
                     meta={frameNum}
                   />
                 );

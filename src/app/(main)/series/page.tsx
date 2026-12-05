@@ -73,7 +73,8 @@ export default async function SeriesPage() {
               key={series.id}
               item={series}
               href={`/series/${series.id}`}
-              preload={index < 2}
+              preload={index === 0}
+              loading={index === 1 ? "eager" : undefined}
               meta={formatDisplayDate(series.created_at)}
               countLabel={{ singular: "photograph", plural: "photographs" }}
             />

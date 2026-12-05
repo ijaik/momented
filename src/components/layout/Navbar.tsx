@@ -66,7 +66,7 @@ export default function Navbar() {
   return (
     <>
       <header
-        className={`fixed inset-x-0 top-0 z-50 transition-all duration-300 ease-out motion-reduce:transition-none ${
+        className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none ${
           headerState === "menu-open"
             ? "border-b border-line bg-paper shadow-xs"
             : headerState === "scrolled"
@@ -117,7 +117,7 @@ export default function Navbar() {
           <button
             ref={menuButtonRef}
             type="button"
-            className={`-mr-2 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-all duration-200 ease-out md:hidden ${
+            className={`-mr-2 inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-[transform,background-color,color] duration-200 ease-out md:hidden ${
               isHeroTransparent
                 ? "text-white hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/50"
                 : "text-ink hover:bg-soft"
@@ -178,7 +178,7 @@ export default function Navbar() {
                       style={{
                         transitionDelay: isOpen ? `${i * 40}ms` : "0ms",
                       }}
-                      className={`group flex cursor-pointer items-center justify-between border-b border-line/50 py-4 text-base font-medium transition-all duration-200 motion-reduce:transition-delay-0 motion-reduce:transition-none ${
+                      className={`group flex cursor-pointer items-center justify-between border-b border-line/50 py-4 text-base font-medium transition-colors duration-200 motion-reduce:transition-delay-0 motion-reduce:transition-none ${
                         active ? "text-ink" : "text-muted hover:text-ink"
                       }`}
                     >

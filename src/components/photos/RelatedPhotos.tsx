@@ -15,7 +15,7 @@ export default function RelatedPhotos({
   return (
     <section
       aria-label="Related photographs"
-      className="mt-20 border-t border-line/70 pt-12"
+      className="cv-section mt-20 border-t border-line/70 pt-12"
     >
       <div className="mb-8 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <div>
@@ -37,6 +37,7 @@ export default function RelatedPhotos({
             }}
             href={`/photo/${photo.id}`}
             size="compact"
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 420px"
             meta={photo.camera_model || undefined}
           />
         ))}

@@ -31,6 +31,7 @@ export default function HomeFeaturedSeries({
         <div className="lg:col-span-7">
           <Link
             href={`/series/${featuredSeries.id}`}
+            prefetch={true}
             className="focus-media group block relative aspect-16/10 photo-frame overflow-hidden"
             aria-label={`Open series: ${featuredSeries.title}`}
           >
@@ -100,6 +101,7 @@ export default function HomeFeaturedSeries({
           <div>
             <Link
               href={`/series/${featuredSeries.id}`}
+              prefetch={true}
               className="inline-flex items-center gap-2 rounded-full bg-solid text-on-solid px-6 py-2.5 text-xs font-medium uppercase tracking-wider transition-all hover:opacity-90 active:scale-98 shadow-xs"
             >
               <span>View Series</span>

@@ -240,7 +240,7 @@ export default function ItemManager<
         {items.map((item) => (
           <div
             key={item.id}
-            className="border-b border-line py-8 first:border-t"
+            className="cv-row border-b border-line py-8 first:border-t"
           >
             {editingId === item.id ? (
               <EntityForm

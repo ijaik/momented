@@ -5,18 +5,17 @@ import {
   Schibsted_Grotesk,
 } from "next/font/google";
 import type { ReactNode } from "react";
+import { preconnect } from "react-dom";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
 
 const instrumentSerif = Instrument_Serif({
   weight: "400",
   subsets: ["latin"],
-  style: ["normal", "italic"],
   display: "swap",
   variable: "--font-instrument-serif",
 });
 const schibsted = Schibsted_Grotesk({
-  weight: ["400", "500", "600"],
   subsets: ["latin"],
   display: "swap",
   variable: "--font-schibsted",
@@ -25,7 +24,6 @@ const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-jetbrains",
-  weight: ["400", "500"],
 });
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
@@ -118,6 +116,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 export default function RootLayout({ children }: { children: ReactNode }) {
+  preconnect("https://res.cloudinary.com");
   return (
     <html
       lang="en"

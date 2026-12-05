@@ -51,6 +51,7 @@ export default function HomeHero({ heroPhoto }: HomeHeroProps) {
           alt={title}
           fill
           preload
+          fetchPriority="high"
           sizes="100vw"
           className="object-cover object-center"
         />
@@ -84,6 +85,7 @@ export default function HomeHero({ heroPhoto }: HomeHeroProps) {
               </div>
               <Link
                 href={`/photo/${heroPhoto.id}`}
+                prefetch={true}
                 className="group inline-flex items-center gap-2 text-white hover:text-white/85 transition-colors"
                 aria-label={`View featured frame: ${title}`}
               >

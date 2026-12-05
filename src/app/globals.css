@@ -54,6 +54,7 @@
   body {
     background-color: var(--color-paper);
     color: var(--color-ink);
+    caret-color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -85,7 +86,6 @@
     overflow: hidden;
     overscroll-behavior: contain;
   }
-  html:has(dialog[open]:modal),
   html:fullscreen {
     overflow: hidden;
   }
@@ -140,6 +140,25 @@
   @media (min-width: 640px) {
     .safe-fullscreen-inset {
       --inset-pad: 1.5rem;
+    }
+  }
+  .cv-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
+  }
+  .cv-footer {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 320px;
+  }
+  .cv-row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 180px;
+  }
+  @supports not (content-visibility: auto) {
+    .cv-section,
+    .cv-footer,
+    .cv-row {
+      contain: layout style paint;
     }
   }
 }

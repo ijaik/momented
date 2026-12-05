@@ -6,9 +6,13 @@ import type { Photo } from "@/types";
 export default function PhotoCard({
   photo,
   preload = false,
+  loading,
+  fetchPriority,
 }: {
   photo: Photo;
   preload?: boolean;
+  loading?: "eager" | "lazy";
+  fetchPriority?: "high" | "low" | "auto";
 }) {
   const aspectRatio =
     photo.width && photo.height ? photo.width / photo.height : 1;
@@ -28,6 +32,8 @@ export default function PhotoCard({
           width={photo.width || 800}
           height={photo.height || 600}
           preload={preload}
+          loading={loading}
+          fetchPriority={fetchPriority}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1536px) 33vw, 480px"
           className="h-full w-full object-cover transition-transform duration-700 ease-editorial group-hover:scale-102"
         />

@@ -4,7 +4,7 @@ import BrandLogo from "@/components/ui/BrandLogo";
 import { siteConfig } from "@/config/site";
 export default function Footer() {
   return (
-    <footer className="border-t border-line/70 mt-auto bg-surface/30 backdrop-blur-2xs">
+    <footer className="cv-footer border-t border-line/70 mt-auto bg-surface/30 backdrop-blur-2xs">
       <div className="mx-auto w-full max-w-360 px-5 pt-14 pb-12 sm:px-8 lg:px-12 sm:pt-16 sm:pb-14">
         <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 md:grid-cols-12 md:gap-12">
           <div className="md:col-span-6 flex flex-col justify-between">

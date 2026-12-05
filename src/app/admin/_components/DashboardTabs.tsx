@@ -1,15 +1,18 @@
 "use client";
+import dynamic from "next/dynamic";
 import { Activity, type KeyboardEvent, useState } from "react";
 import { logoutAction, logoutAllAction } from "@/actions/auth";
 import BrandLogo from "@/components/ui/BrandLogo";
 import Button from "@/components/ui/Button";
-import CalendarManager, { type CalendarItem } from "./CalendarManager";
-import CollectionManager from "./CollectionManager";
+import type { CalendarItem } from "./CalendarManager";
 import type { BaseItem } from "./ItemManager";
 import PhotoManager, { type PhotoItem } from "./PhotoManager";
-import RuleManager from "./RuleManager";
-import SeriesManager, { type SeriesAdminItem } from "./SeriesManager";
+import type { SeriesAdminItem } from "./SeriesManager";
 
+const CollectionManager = dynamic(() => import("./CollectionManager"));
+const RuleManager = dynamic(() => import("./RuleManager"));
+const CalendarManager = dynamic(() => import("./CalendarManager"));
+const SeriesManager = dynamic(() => import("./SeriesManager"));
 type TabType = "photos" | "collections" | "rules" | "calendar" | "series";
 const TAB_ORDER: TabType[] = [
   "photos",
@@ -40,8 +43,17 @@ export default function DashboardTabs({
   series,
 }: DashboardTabsProps) {
   const [activeTab, setActiveTab] = useState<TabType>("photos");
+  const [visitedTabs, setVisitedTabs] = useState<Set<TabType>>(
+    () => new Set<TabType>(["photos"]),
+  );
   const selectTab = (tab: TabType, moveFocus = false) => {
     setActiveTab(tab);
+    setVisitedTabs((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
     const tabEl = document.getElementById(`tab-${tab}`);
     if (moveFocus) tabEl?.focus({ preventScroll: true });
     tabEl?.scrollIntoView({
@@ -144,9 +156,11 @@ export default function DashboardTabs({
           aria-labelledby="tab-collections"
           hidden={activeTab !== "collections"}
         >
-          <Activity mode={activeTab === "collections" ? "visible" : "hidden"}>
-            <CollectionManager collections={collections} allPhotos={photos} />
-          </Activity>
+          {visitedTabs.has("collections") && (
+            <Activity mode={activeTab === "collections" ? "visible" : "hidden"}>
+              <CollectionManager collections={collections} allPhotos={photos} />
+            </Activity>
+          )}
         </div>
         <div
           id="panel-rules"
@@ -154,9 +168,11 @@ export default function DashboardTabs({
           aria-labelledby="tab-rules"
           hidden={activeTab !== "rules"}
         >
-          <Activity mode={activeTab === "rules" ? "visible" : "hidden"}>
-            <RuleManager rules={rules} allPhotos={photos} />
-          </Activity>
+          {visitedTabs.has("rules") && (
+            <Activity mode={activeTab === "rules" ? "visible" : "hidden"}>
+              <RuleManager rules={rules} allPhotos={photos} />
+            </Activity>
+          )}
         </div>
         <div
           id="panel-calendar"
@@ -164,9 +180,11 @@ export default function DashboardTabs({
           aria-labelledby="tab-calendar"
           hidden={activeTab !== "calendar"}
         >
-          <Activity mode={activeTab === "calendar" ? "visible" : "hidden"}>
-            <CalendarManager calendars={calendars} allPhotos={photos} />
-          </Activity>
+          {visitedTabs.has("calendar") && (
+            <Activity mode={activeTab === "calendar" ? "visible" : "hidden"}>
+              <CalendarManager calendars={calendars} allPhotos={photos} />
+            </Activity>
+          )}
         </div>
         <div
           id="panel-series"
@@ -174,9 +192,11 @@ export default function DashboardTabs({
           aria-labelledby="tab-series"
           hidden={activeTab !== "series"}
         >
-          <Activity mode={activeTab === "series" ? "visible" : "hidden"}>
-            <SeriesManager series={series} allPhotos={photos} />
-          </Activity>
+          {visitedTabs.has("series") && (
+            <Activity mode={activeTab === "series" ? "visible" : "hidden"}>
+              <SeriesManager series={series} allPhotos={photos} />
+            </Activity>
+          )}
         </div>
       </div>
     </main>

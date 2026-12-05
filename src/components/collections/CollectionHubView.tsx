@@ -72,7 +72,8 @@ export default function CollectionHubView({
               key={col.id}
               item={col}
               href={`${baseHref}/${col.id}`}
-              preload={index < 2}
+              preload={index === 0}
+              loading={index === 1 ? "eager" : undefined}
             />
           ))}
         </div>

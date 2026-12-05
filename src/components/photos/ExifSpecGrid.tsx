@@ -26,6 +26,20 @@ export default function ExifSpecGrid({
   photo,
   compact = false,
 }: ExifSpecGridProps) {
+  if (!hasPhotoExif(photo)) {
+    return (
+      <p
+        className={
+          compact
+            ? "mt-4 text-xs font-medium text-muted"
+            : "border-t border-line/60 py-3 text-xs font-medium text-muted"
+        }
+      >
+        EXIF camera metadata was not recorded for this{" "}
+        {compact ? "frame" : "photograph"}.
+      </p>
+    );
+  }
   const specs = [
     {
       label: "Focal",

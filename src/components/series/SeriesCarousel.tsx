@@ -1,7 +1,9 @@
 "use client";
 import { ChevronLeft, ChevronRight, Info, Maximize2 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
+  type ReactNode,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -9,10 +11,8 @@ import {
   useState,
 } from "react";
 import DownloadButton from "@/components/photos/DownloadButton";
-import ExifSpecGrid, { hasPhotoExif } from "@/components/photos/ExifSpecGrid";
 import ShareButton from "@/components/photos/ShareButton";
 import WallpaperPreviewButton from "@/components/photos/WallpaperPreviewButton";
-import FullscreenDialog from "@/components/ui/FullscreenDialog";
 import { siteConfig } from "@/config/site";
 import { formatDownloadFilename } from "@/lib/cloudinary/cloudinaryUtils";
 import {
@@ -23,11 +23,16 @@ import { formatDisplayDate } from "@/lib/utils/dateUtils";
 import { getPhotoAlt } from "@/lib/utils/photo";
 import type { SeriesSlidePhoto } from "@/types";
 
+const FullscreenDialog = dynamic(
+  () => import("@/components/ui/FullscreenDialog"),
+  { ssr: false },
+);
 interface SeriesCarouselProps {
   seriesTitle: string;
   seriesDescription?: string | null;
   photos: SeriesSlidePhoto[];
   createdAt: string;
+  detailSlots: ReactNode[];
 }
 const TOOLBAR_ACTION_CLASS =
   "inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-medium uppercase tracking-wider text-ink transition-all hover:bg-soft active:scale-98 disabled:opacity-60 cursor-pointer";
@@ -151,11 +156,13 @@ function FrameMediaActions({
 }
 function CarouselSlidesTrack({
   photos,
+  activeIndex,
   sizes,
   slideClassName = "",
   preloadFirstOnly = false,
 }: {
   photos: SeriesSlidePhoto[];
+  activeIndex: number;
   sizes: string;
   slideClassName?: string;
   preloadFirstOnly?: boolean;
@@ -166,6 +173,9 @@ function CarouselSlidesTrack({
         const slideTitle =
           photo.title || `Frame ${String(index + 1).padStart(2, "0")}`;
         const slideAlt = getPhotoAlt(photo, slideTitle);
+        const isFirstPreload = preloadFirstOnly && index === 0;
+        const isActive = index === activeIndex;
+        const isNearActive = Math.abs(index - activeIndex) <= 1;
         return (
           <div
             key={photo.id}
@@ -176,7 +186,15 @@ function CarouselSlidesTrack({
                 src={photo.cloudinary_url}
                 alt={slideAlt}
                 fill
-                preload={preloadFirstOnly ? index === 0 : false}
+                preload={isFirstPreload}
+                loading={!isFirstPreload && isNearActive ? "eager" : undefined}
+                fetchPriority={
+                  isFirstPreload || (!preloadFirstOnly && isActive)
+                    ? "high"
+                    : !isNearActive
+                      ? "low"
+                      : undefined
+                }
                 sizes={sizes}
                 className="object-contain pointer-events-none select-none"
                 draggable={false}
@@ -210,6 +228,7 @@ export default function SeriesCarousel({
   seriesDescription,
   photos,
   createdAt,
+  detailSlots,
 }: SeriesCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [gesture, setGesture] = useState<GesturePhase>({ status: "idle" });
@@ -220,6 +239,11 @@ export default function SeriesCarousel({
   const dragContainerWidthRef = useRef(600);
   const containerRef = useRef<HTMLDivElement>(null);
   const maxContainerRef = useRef<HTMLDivElement>(null);
+  const maximizeButtonRef = useRef<HTMLButtonElement>(null);
+  const handleExitMaximize = useCallback(() => {
+    void exitMaximize();
+    maximizeButtonRef.current?.focus();
+  }, [exitMaximize]);
   const updateGesture = useCallback((next: GesturePhase) => {
     gestureRef.current = next;
     setGesture(next);
@@ -410,6 +434,7 @@ export default function SeriesCarousel({
         >
           <CarouselSlidesTrack
             photos={photos}
+            activeIndex={activeIndex}
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 90vw, 1080px"
             preloadFirstOnly
           />
@@ -485,6 +510,7 @@ export default function SeriesCarousel({
             className={TOOLBAR_ACTION_CLASS}
           />
           <button
+            ref={maximizeButtonRef}
             type="button"
             onClick={toggleMaximize}
             aria-label="Maximize series"
@@ -497,7 +523,7 @@ export default function SeriesCarousel({
         </div>
       </div>
       {/* Slide Technical Specifications Drawer */}
-      {showExifDrawer && (
+      {showExifDrawer && detailSlots[activeIndex] && (
         <aside
           aria-label="Camera specifications for active frame"
           className="w-full rounded-xs border border-line bg-surface p-5 shadow-xs transition-all animate-[dialog-panel-in_200ms_cubic-bezier(0.16,1,0.3,1)]"
@@ -505,98 +531,93 @@ export default function SeriesCarousel({
           <h3 className="editorial-label text-muted border-b border-line pb-2.5 font-medium">
             Frame {activeIndex + 1} Details
           </h3>
-          {hasPhotoExif(currentPhoto) ? (
-            <ExifSpecGrid photo={currentPhoto} compact />
-          ) : (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs font-medium text-muted">
-                EXIF camera metadata was not recorded for this frame.
-              </p>
-            </div>
-          )}
+          {detailSlots[activeIndex]}
         </aside>
       )}
       {/* Fullscreen Modal View */}
-      <FullscreenDialog
-        isOpen={isMaximized}
-        onClose={exitMaximize}
-        ariaLabel={`${seriesTitle} fullscreen gallery`}
-        title={seriesTitle}
-        subtitle={<p className="text-xs font-mono text-muted">{createdAt}</p>}
-        actions={
-          <FrameMediaActions
-            photo={currentPhoto}
-            seriesTitle={seriesTitle}
-            activeIndex={activeIndex}
-            fileName={slideDownloadFileName}
-          />
-        }
-        footer={
-          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="truncate font-serif text-base text-ink">
-                {activeFrameHeading}
-              </p>
-              {activeFrameDescription && (
-                <p className="mt-0.5 line-clamp-1 text-xs text-muted">
-                  {activeFrameDescription}
+      {isMaximized && (
+        <FullscreenDialog
+          isOpen={isMaximized}
+          onClose={handleExitMaximize}
+          ariaLabel={`${seriesTitle} fullscreen gallery`}
+          title={seriesTitle}
+          subtitle={<p className="text-xs font-mono text-muted">{createdAt}</p>}
+          actions={
+            <FrameMediaActions
+              photo={currentPhoto}
+              seriesTitle={seriesTitle}
+              activeIndex={activeIndex}
+              fileName={slideDownloadFileName}
+            />
+          }
+          footer={
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="truncate font-serif text-base text-ink">
+                  {activeFrameHeading}
                 </p>
+                {activeFrameDescription && (
+                  <p className="mt-0.5 line-clamp-1 text-xs text-muted">
+                    {activeFrameDescription}
+                  </p>
+                )}
+              </div>
+              {totalSlides > 1 && (
+                <SlideIndicatorBar
+                  photos={photos}
+                  activeIndex={activeIndex}
+                  keyPrefix="max-ind"
+                  buttonPyClass="py-2"
+                  className="self-end sm:self-center"
+                  onSelect={goToSlide}
+                />
               )}
             </div>
-            {totalSlides > 1 && (
-              <SlideIndicatorBar
-                photos={photos}
-                activeIndex={activeIndex}
-                keyPrefix="max-ind"
-                buttonPyClass="py-2"
-                className="self-end sm:self-center"
-                onSelect={goToSlide}
-              />
-            )}
-          </div>
-        }
-      >
-        {totalSlides > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={() => goToSlide(activeIndex - 1)}
-              disabled={activeIndex === 0}
-              aria-label="Previous photograph"
-              className="absolute left-3 sm:left-6 z-20 hidden lg:inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-md backdrop-blur-xs transition-colors hover:bg-soft disabled:pointer-events-none disabled:opacity-20 cursor-pointer"
-            >
-              <ChevronLeft size={22} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => goToSlide(activeIndex + 1)}
-              disabled={activeIndex === totalSlides - 1}
-              aria-label="Next photograph"
-              className="absolute right-3 sm:right-6 z-20 hidden lg:inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-md backdrop-blur-xs transition-colors hover:bg-soft disabled:pointer-events-none disabled:opacity-20 cursor-pointer"
-            >
-              <ChevronRight size={22} aria-hidden="true" />
-            </button>
-          </>
-        )}
-        <div
-          ref={maxContainerRef}
-          {...pointerHandlers}
-          className="flex h-full w-full select-none cursor-grab active:cursor-grabbing"
-          style={{
-            transform: `translateX(calc(-${activeIndex * 100}% + ${dragOffset}px))`,
-            transition: isDragging
-              ? "none"
-              : "transform 320ms cubic-bezier(0.25, 1, 0.5, 1)",
-            willChange: isDragging ? "transform" : "auto",
-          }}
+          }
         >
-          <CarouselSlidesTrack
-            photos={photos}
-            sizes="100vw"
-            slideClassName="p-1 sm:p-4"
-          />
-        </div>
-      </FullscreenDialog>
+          {totalSlides > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={() => goToSlide(activeIndex - 1)}
+                disabled={activeIndex === 0}
+                aria-label="Previous photograph"
+                className="absolute left-3 sm:left-6 z-20 hidden lg:inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-md backdrop-blur-xs transition-colors hover:bg-soft disabled:pointer-events-none disabled:opacity-20 cursor-pointer"
+              >
+                <ChevronLeft size={22} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => goToSlide(activeIndex + 1)}
+                disabled={activeIndex === totalSlides - 1}
+                aria-label="Next photograph"
+                className="absolute right-3 sm:right-6 z-20 hidden lg:inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-md backdrop-blur-xs transition-colors hover:bg-soft disabled:pointer-events-none disabled:opacity-20 cursor-pointer"
+              >
+                <ChevronRight size={22} aria-hidden="true" />
+              </button>
+            </>
+          )}
+          <div
+            ref={maxContainerRef}
+            {...pointerHandlers}
+            className="flex h-full w-full select-none cursor-grab active:cursor-grabbing"
+            style={{
+              transform: `translateX(calc(-${activeIndex * 100}% + ${dragOffset}px))`,
+              transition: isDragging
+                ? "none"
+                : "transform 320ms cubic-bezier(0.25, 1, 0.5, 1)",
+              willChange: isDragging ? "transform" : "auto",
+            }}
+          >
+            <CarouselSlidesTrack
+              photos={photos}
+              activeIndex={activeIndex}
+              sizes="100vw"
+              slideClassName="p-1 sm:p-4"
+            />
+          </div>
+        </FullscreenDialog>
+      )}
     </section>
   );
 }

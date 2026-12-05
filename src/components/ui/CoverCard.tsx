@@ -23,6 +23,8 @@ interface CoverCardProps {
   size?: "default" | "compact";
   aspectRatio?: "4/3" | "3/2" | "16/9" | "square";
   preload?: boolean;
+  loading?: "eager" | "lazy";
+  sizes?: string;
 }
 export default function CoverCard({
   item,
@@ -32,6 +34,8 @@ export default function CoverCard({
   size = "default",
   aspectRatio = "4/3",
   preload = false,
+  loading,
+  sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px",
 }: CoverCardProps) {
   const coverImage =
     item.cloudinary_url ||
@@ -59,7 +63,9 @@ export default function CoverCard({
               alt={getPhotoAlt(item)}
               fill
               preload={preload}
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 600px"
+              loading={loading}
+              fetchPriority={preload ? "high" : undefined}
+              sizes={sizes}
               className="object-cover transition-transform duration-700 ease-editorial group-hover:scale-102"
             />
             {photoCount > 0 && (

@@ -148,13 +148,13 @@ export default function CalendarMonthView({
       >
         {activeTab === "all" && (
           <div className="flex flex-col gap-16 sm:gap-24">
-            {structuredYears.map(({ year, photos }) => (
+            {structuredYears.map(({ year, photos }, yearIndex) => (
               <section key={year}>
                 <h2 className="mb-8 border-b border-line/70 pb-3.5 editorial-label text-muted font-medium">
                   {year} — {photos.length}{" "}
                   {photos.length === 1 ? "photograph" : "photographs"}
                 </h2>
-                <PhotoGrid photos={photos} />
+                <PhotoGrid photos={photos} prioritizeFirst={yearIndex === 0} />
               </section>
             ))}
             {undatedPhotos.length > 0 && (
@@ -174,7 +174,10 @@ export default function CalendarMonthView({
                     EXIF capture date unavailable
                   </span>
                 </div>
-                <PhotoGrid photos={undatedPhotos} />
+                <PhotoGrid
+                  photos={undatedPhotos}
+                  prioritizeFirst={structuredYears.length === 0}
+                />
               </section>
             )}
           </div>

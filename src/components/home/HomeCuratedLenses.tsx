@@ -47,7 +47,7 @@ export default function HomeCuratedLenses({
     <section
       id="perspectives"
       aria-labelledby="perspectives-heading"
-      className="border-t border-line/70 pt-12.5 sm:pt-18.75 md:pt-25"
+      className="cv-section border-t border-line/70 pt-12.5 sm:pt-18.75 md:pt-25"
     >
       <SectionHeader
         id="perspectives-heading"
@@ -78,6 +78,7 @@ export default function HomeCuratedLenses({
                   item={item}
                   href={`${basePath}/${item.id}`}
                   aspectRatio="4/3"
+                  sizes="(max-width: 768px) 100vw, 420px"
                 />
               ) : (
                 <div className="rounded-xs border border-line bg-soft/50 p-8 text-center text-xs text-muted">
