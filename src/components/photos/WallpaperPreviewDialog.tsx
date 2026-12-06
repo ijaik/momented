@@ -34,7 +34,7 @@ export default function WallpaperPreviewDialog({
   const [deviceMode, setDeviceMode] = useState<DeviceMode>("mobile");
   const [showUiOverlay, setShowUiOverlay] = useState(true);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  useNativeDialog(dialogRef, isOpen);
+  useNativeDialog(dialogRef, isOpen, onClose, false);
   if (!isOpen) return null;
   const title = photo.title || "Untitled Momented";
   const alt = `Wallpaper preview for ${title}`;
@@ -46,11 +46,11 @@ export default function WallpaperPreviewDialog({
         e.preventDefault();
         onClose();
       }}
-      className="fixed inset-0 z-100 m-0 h-full max-h-none w-full max-w-none [&:not([open])]:hidden open:flex flex-col justify-between overflow-hidden bg-black/85 backdrop-blur-xl p-4 sm:p-6 border-0 select-none outline-hidden overscroll-contain animate-[dialog-backdrop-in_200ms_cubic-bezier(0.16,1,0.3,1)]"
+      className="top-layer-transition fixed inset-0 z-100 m-0 h-full max-h-none w-full max-w-none open:flex flex-col justify-between overflow-hidden bg-black/85 backdrop-blur-xl p-4 sm:p-6 border-0 select-none outline-hidden overscroll-contain"
     >
       <header className="relative z-30 mx-auto flex w-full max-w-5xl items-center justify-between gap-3 border-b border-white/10 pb-4">
         <div className="min-w-0">
-          <h2 className="font-serif text-wrap text-lg tracking-tight text-white sm:text-xl truncate">
+          <h2 className="font-serif text-lg tracking-tight text-white sm:text-xl truncate">
             Preview as Wallpaper
           </h2>
           <p className="hidden text-xs text-white/60 sm:block">{title}</p>

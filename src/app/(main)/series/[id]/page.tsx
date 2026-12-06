@@ -11,7 +11,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import { siteConfig } from "@/config/site";
 import { getAllIds, getSeriesById } from "@/lib/db/queries";
 import { breadcrumbJsonLd, seriesPageJsonLd } from "@/lib/seo/jsonLd";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildNotFoundMetadata, buildPageMetadata } from "@/lib/seo/metadata";
 import { formatDisplayDate } from "@/lib/utils/dateUtils";
 import { extractSortedSeriesPhotos } from "@/lib/utils/series";
 import { isValidUUID } from "@/lib/utils/validation";
@@ -25,17 +25,9 @@ export async function generateMetadata({
   params,
 }: PageProps<{ id: string }>): Promise<Metadata> {
   const { id } = await params;
-  if (!isValidUUID(id))
-    return {
-      title: "Series Not Found",
-      robots: { index: false, follow: false },
-    };
+  if (!isValidUUID(id)) return buildNotFoundMetadata("Series Not Found");
   const { data: series } = await getSeriesById(id);
-  if (!series)
-    return {
-      title: "Series Not Found",
-      robots: { index: false, follow: false },
-    };
+  if (!series) return buildNotFoundMetadata("Series Not Found");
   const title = series.title || "Series";
   const description =
     series.description ||

@@ -22,6 +22,19 @@ export function buildCloudinaryUrl(
     return `${prefix}${transformString}/${restSegments.join("/")}`;
   return `${prefix}${transformString}/${suffix}`;
 }
+export function getOptimizedImageUrl(
+  url: string | null | undefined,
+  width: number,
+  options?: { quality?: number | "auto"; format?: "auto" | "jpg" },
+): string {
+  const format = options?.format ?? "auto";
+  const quality =
+    options?.quality !== undefined ? `q_${options.quality}` : "q_auto";
+  if (format === "jpg") {
+    return buildCloudinaryUrl(url, ["c_limit", `w_${width}`, quality, "f_jpg"]);
+  }
+  return buildCloudinaryUrl(url, ["c_limit", "f_auto", quality, `w_${width}`]);
+}
 export function getSocialShareImageUrl(url: string): string {
   return buildCloudinaryUrl(url, ["t_social_share"]);
 }

@@ -19,7 +19,7 @@ const nextConfig: NextConfig = {
     loaderFile: "./src/lib/cloudinary/cloudinaryLoader.ts",
     remotePatterns: [{ protocol: "https", hostname: "res.cloudinary.com" }],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
-    imageSizes: [32, 48, 64, 96, 128, 256, 384, 512],
+    imageSizes: [32, 48, 64, 96, 128, 256, 384],
   },
   async headers() {
     const isDev = process.env.NODE_ENV === "development";

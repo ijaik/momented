@@ -19,7 +19,7 @@ describe("dateUtils", () => {
       const parsed = parsePhotoDate("2024:08:15 14:30:00");
       expect(parsed).not.toBeNull();
       expect(parsed?.getUTCFullYear()).toBe(2024);
-      expect(parsed?.getUTCMonth()).toBe(7); // 0-indexed: August is 7
+      expect(parsed?.getUTCMonth()).toBe(7);
       expect(parsed?.getUTCDate()).toBe(15);
       expect(parsed?.getUTCHours()).toBe(14);
       expect(parsed?.getUTCMinutes()).toBe(30);

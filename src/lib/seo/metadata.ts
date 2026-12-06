@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { siteConfig } from "@/config/site";
 import { getSocialShareImageUrl } from "@/lib/cloudinary/cloudinaryUtils";
-
+export function buildNotFoundMetadata(title: string): Metadata {
+  return {
+    title,
+    robots: { index: false, follow: false },
+  };
+}
 interface BuildPageMetadataOptions {
   title: string;
   description?: string;

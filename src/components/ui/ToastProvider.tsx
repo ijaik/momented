@@ -1,6 +1,6 @@
 "use client";
 import { AlertCircle, Check, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNativeDialog } from "@/lib/hooks/useNativeDialog";
 import {
   type ConfirmActionOptions,
@@ -8,6 +8,13 @@ import {
   registerToastListener,
   type ToastItem,
 } from "./notifications";
+
+const TOAST_DURATION_MS = 4000;
+interface ToastTimerEntry {
+  timeoutId?: ReturnType<typeof setTimeout>;
+  remaining: number;
+  startedAt: number | null;
+}
 export default function ToastProvider() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [confirmState, setConfirmState] = useState<{
@@ -15,17 +22,106 @@ export default function ToastProvider() {
     resolve: (val: boolean) => void;
   } | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
+  const toastRegionRef = useRef<HTMLElement>(null);
+  const timersRef = useRef<Map<string, ToastTimerEntry>>(new Map());
+  const dismissRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const confirmTitleId = useId();
+  const clearToastTimer = useCallback((id: string) => {
+    const entry = timersRef.current.get(id);
+    if (entry?.timeoutId) clearTimeout(entry.timeoutId);
+    timersRef.current.delete(id);
+  }, []);
+  const dismissToast = useCallback(
+    (id: string) => {
+      clearToastTimer(id);
+      setToasts((prev) => {
+        const idx = prev.findIndex((t) => t.id === id);
+        if (idx === -1) return prev;
+        const activeButton = dismissRefs.current.get(id);
+        const wasFocusedInside =
+          typeof document !== "undefined" &&
+          activeButton &&
+          (document.activeElement === activeButton ||
+            activeButton
+              .closest("[data-toast-item]")
+              ?.contains(document.activeElement));
+        const next = prev.filter((t) => t.id !== id);
+        if (wasFocusedInside) {
+          queueMicrotask(() => {
+            const targetToast = next[idx] ?? next[idx - 1];
+            if (targetToast) dismissRefs.current.get(targetToast.id)?.focus();
+            else previousFocusRef.current?.focus();
+          });
+        }
+        return next;
+      });
+    },
+    [clearToastTimer],
+  );
+  const startToastTimer = useCallback(
+    (id: string, duration = TOAST_DURATION_MS) => {
+      const existing = timersRef.current.get(id);
+      if (existing?.timeoutId) clearTimeout(existing.timeoutId);
+      const entry: ToastTimerEntry = {
+        remaining: duration,
+        startedAt: Date.now(),
+      };
+      entry.timeoutId = setTimeout(() => dismissToast(id), duration);
+      timersRef.current.set(id, entry);
+    },
+    [dismissToast],
+  );
+  const pauseAllTimers = useCallback(() => {
+    const now = Date.now();
+    for (const [id, entry] of timersRef.current.entries()) {
+      if (entry.startedAt === null) continue;
+      if (entry.timeoutId) clearTimeout(entry.timeoutId);
+      timersRef.current.set(id, {
+        remaining: Math.max(0, entry.remaining - (now - entry.startedAt)),
+        startedAt: null,
+      });
+    }
+  }, []);
+  const resumeAllTimers = useCallback(() => {
+    for (const [id, entry] of timersRef.current.entries()) {
+      if (entry.startedAt !== null) continue;
+      startToastTimer(id, Math.max(500, entry.remaining));
+    }
+  }, [startToastTimer]);
+  useEffect(() => {
+    const region = toastRegionRef.current;
+    if (!region) return;
+    const onFocusOut = (e: FocusEvent) => {
+      if (
+        !e.relatedTarget ||
+        !(e.relatedTarget instanceof Node) ||
+        !region.contains(e.relatedTarget)
+      )
+        resumeAllTimers();
+    };
+    region.addEventListener("pointerenter", pauseAllTimers);
+    region.addEventListener("pointerleave", resumeAllTimers);
+    region.addEventListener("focusin", pauseAllTimers);
+    region.addEventListener("focusout", onFocusOut);
+    return () => {
+      region.removeEventListener("pointerenter", pauseAllTimers);
+      region.removeEventListener("pointerleave", resumeAllTimers);
+      region.removeEventListener("focusin", pauseAllTimers);
+      region.removeEventListener("focusout", onFocusOut);
+    };
+  }, [pauseAllTimers, resumeAllTimers]);
   useEffect(() => {
     const timers = timersRef.current;
     const unregisterToast = registerToastListener((toast) => {
+      if (
+        typeof document !== "undefined" &&
+        document.activeElement instanceof HTMLElement &&
+        !toastRegionRef.current?.contains(document.activeElement)
+      )
+        previousFocusRef.current = document.activeElement;
       setToasts((prev) => [...prev, toast]);
-      const timer = setTimeout(() => {
-        timers.delete(timer);
-        setToasts((prev) => prev.filter((t) => t.id !== toast.id));
-      }, 4000);
-      timers.add(timer);
+      startToastTimer(toast.id, TOAST_DURATION_MS);
     });
     const unregisterConfirm = registerConfirmHandler((options, resolve) => {
       setConfirmState({ options, resolve });
@@ -33,28 +129,52 @@ export default function ToastProvider() {
     return () => {
       unregisterToast();
       unregisterConfirm();
-      for (const timer of timers) clearTimeout(timer);
+      for (const entry of timers.values())
+        if (entry.timeoutId) clearTimeout(entry.timeoutId);
       timers.clear();
     };
-  }, []);
-  useNativeDialog(dialogRef, Boolean(confirmState));
-  const handleCloseConfirm = (confirmed: boolean) => {
-    if (confirmState) {
-      confirmState.resolve(confirmed);
-      setConfirmState(null);
-    }
-    dialogRef.current?.close();
-  };
+  }, [startToastTimer]);
+  useEffect(() => {
+    const region = toastRegionRef.current;
+    if (!region || typeof region.showPopover !== "function") return;
+    try {
+      if (toasts.length > 0 && !region.matches(":popover-open"))
+        region.showPopover();
+      else if (toasts.length === 0 && region.matches(":popover-open"))
+        region.hidePopover();
+    } catch {}
+  }, [toasts.length]);
+  const handleCloseConfirm = useCallback(
+    (confirmed: boolean) => {
+      if (confirmState) {
+        confirmState.resolve(confirmed);
+        setConfirmState(null);
+      }
+    },
+    [confirmState],
+  );
+  const canLightDismissConfirm = Boolean(
+    confirmState && !confirmState.options.isDestructive,
+  );
+  useNativeDialog(
+    dialogRef,
+    Boolean(confirmState),
+    () => handleCloseConfirm(false),
+    canLightDismissConfirm,
+  );
   return (
     <>
       <section
+        ref={toastRegionRef}
         aria-label="Notifications"
         aria-live="polite"
-        className="pointer-events-none fixed top-5 inset-x-0 z-100 flex flex-col items-center gap-2 px-4"
+        popover="manual"
+        className="pointer-events-none fixed top-5 bottom-auto inset-x-0 m-0 border-0 bg-transparent p-0 z-100 hidden [&:popover-open]:flex flex-col items-center gap-2 px-4"
       >
         {toasts.map((toast) => (
           <div
             key={toast.id}
+            data-toast-item
             className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-line bg-surface/95 px-4 py-2.5 text-xs font-sans text-ink shadow-lg backdrop-blur-md animate-[dialog-panel-in_180ms_cubic-bezier(0.16,1,0.3,1)] max-w-sm"
           >
             {toast.type === "success" ? (
@@ -72,10 +192,12 @@ export default function ToastProvider() {
             )}
             <span className="leading-snug">{toast.message}</span>
             <button
+              ref={(el) => {
+                if (el) dismissRefs.current.set(toast.id, el);
+                else dismissRefs.current.delete(toast.id);
+              }}
               type="button"
-              onClick={() =>
-                setToasts((prev) => prev.filter((t) => t.id !== toast.id))
-              }
+              onClick={() => dismissToast(toast.id)}
               aria-label="Dismiss notification"
               className="ml-2 text-muted hover:text-ink cursor-pointer"
             >
@@ -86,12 +208,15 @@ export default function ToastProvider() {
       </section>
       <dialog
         ref={dialogRef}
+        {...(canLightDismissConfirm
+          ? ({ closedby: "any" } as Record<string, unknown>)
+          : {})}
         aria-labelledby={confirmState ? confirmTitleId : undefined}
         onCancel={(e) => {
           e.preventDefault();
           handleCloseConfirm(false);
         }}
-        className="m-auto rounded-2xl border border-line bg-surface p-6 shadow-2xl text-ink backdrop:bg-black/40 backdrop:backdrop-blur-xs max-w-sm w-full outline-hidden [&:not([open])]:hidden"
+        className="top-layer-transition m-auto rounded-2xl border border-line bg-surface p-6 shadow-2xl text-ink backdrop:bg-black/40 backdrop:backdrop-blur-xs max-w-sm w-full outline-hidden"
       >
         {confirmState && (
           <div className="flex flex-col gap-4">

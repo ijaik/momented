@@ -22,18 +22,6 @@ type FileCacheState =
   | { status: "loading"; url: string; promise: Promise<File | null> }
   | { status: "ready"; url: string; file: File }
   | { status: "failed"; url: string };
-function isOutsideDialogBounds(
-  e: React.PointerEvent<HTMLDialogElement>,
-  dialog: HTMLDialogElement,
-): boolean {
-  const r = dialog.getBoundingClientRect();
-  return (
-    e.clientX < r.left ||
-    e.clientX > r.right ||
-    e.clientY < r.top ||
-    e.clientY > r.bottom
-  );
-}
 export default function ShareDialog({
   title = "",
   photoId,
@@ -47,12 +35,16 @@ export default function ShareDialog({
   });
   const { copied, copy, reset: resetCopy } = useCopyToClipboard();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const pressedOutsideRef = useRef(false);
   const fileCacheRef = useRef<FileCacheState>({ status: "idle" });
   const hasTrackedRef = useRef(false);
   const titleId = useId();
   const shareInputId = useId();
-  useNativeDialog(dialogRef);
+  const close = useCallback(() => {
+    resetCopy();
+    setActionStatus({ status: "idle" });
+    onClose();
+  }, [onClose, resetCopy]);
+  useNativeDialog(dialogRef, true, close);
   const shareUrl = (() => {
     if (typeof window === "undefined") return url || "";
     return new URL(url || window.location.href, window.location.origin).href;
@@ -62,11 +54,6 @@ export default function ShareDialog({
     : "Check out Momented.";
   const supportsNativeShare =
     typeof navigator !== "undefined" && typeof navigator.share === "function";
-  const close = () => {
-    resetCopy();
-    setActionStatus({ status: "idle" });
-    onClose();
-  };
   const trackShare = useCallback(async () => {
     if (!photoId || hasTrackedRef.current) return;
     hasTrackedRef.current = true;
@@ -193,26 +180,7 @@ export default function ShareDialog({
         e.preventDefault();
         close();
       }}
-      onPointerDown={(e) => {
-        if ("closedBy" in HTMLDialogElement.prototype) return;
-        const dialog = dialogRef.current;
-        pressedOutsideRef.current = Boolean(
-          dialog && isOutsideDialogBounds(e, dialog),
-        );
-      }}
-      onPointerUp={(e) => {
-        if ("closedBy" in HTMLDialogElement.prototype) return;
-        const dialog = dialogRef.current;
-        if (
-          pressedOutsideRef.current &&
-          dialog &&
-          isOutsideDialogBounds(e, dialog)
-        ) {
-          close();
-        }
-        pressedOutsideRef.current = false;
-      }}
-      className="fixed inset-0 z-100 m-auto max-w-md w-full overflow-hidden rounded-2xl border border-line/70 bg-surface/90 backdrop-blur-2xl shadow-[0_24px_50px_-12px_rgba(0,0,0,0.18)] p-0 outline-hidden overscroll-contain backdrop:bg-ink/35 backdrop:backdrop-blur-xs animate-[dialog-panel-in_240ms_cubic-bezier(0.16,1,0.3,1)] [&:not([open])]:hidden"
+      className="top-layer-transition fixed inset-0 z-100 m-auto max-w-md w-full overflow-hidden rounded-2xl border border-line/70 bg-surface/90 backdrop-blur-2xl shadow-[0_24px_50px_-12px_rgba(0,0,0,0.18)] p-0 outline-hidden overscroll-contain backdrop:bg-ink/35 backdrop:backdrop-blur-xs"
     >
       <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
         <div className="min-w-0">

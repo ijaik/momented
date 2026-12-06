@@ -20,6 +20,6 @@ export async function editCalendarCollectionAction(
     cover_photo_id,
     photoIds,
   });
-  revalidateCalendar(id);
+  revalidateCalendar(id, photoIds);
   return { success: true };
 }

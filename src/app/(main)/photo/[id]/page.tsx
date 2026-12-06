@@ -12,6 +12,7 @@ import {
   getAdjacentPhotos,
   getAllIds,
   getPhotoById,
+  getPhotoStats,
   getRelatedPhotos,
 } from "@/lib/db/queries";
 import {
@@ -19,7 +20,7 @@ import {
   photographJsonLd,
   photoPageJsonLd,
 } from "@/lib/seo/jsonLd";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildNotFoundMetadata, buildPageMetadata } from "@/lib/seo/metadata";
 import { formatDisplayDate, getPhotoDate } from "@/lib/utils/dateUtils";
 import { isValidUUID } from "@/lib/utils/validation";
 import type { PageProps, Photo } from "@/types";
@@ -32,17 +33,9 @@ export async function generateMetadata({
   params,
 }: PageProps<{ id: string }>): Promise<Metadata> {
   const { id } = await params;
-  if (!isValidUUID(id))
-    return {
-      title: "Photograph Not Found",
-      robots: { index: false, follow: false },
-    };
+  if (!isValidUUID(id)) return buildNotFoundMetadata("Photograph Not Found");
   const { data: photo } = await getPhotoById(id);
-  if (!photo)
-    return {
-      title: "Photograph Not Found",
-      robots: { index: false, follow: false },
-    };
+  if (!photo) return buildNotFoundMetadata("Photograph Not Found");
   const title = photo.title || "Untitled Momented";
   const displayDate = formatDisplayDate(photo.created_at, photo.taken_at);
   const exifParts = [
@@ -98,7 +91,7 @@ async function PhotoDetailContent({
       : typedPhoto.taken_at || typedPhoto.created_at
         ? getPhotoDate(typedPhoto).month
         : null;
-  const [relatedPhotos, adjacent] = await Promise.all([
+  const [relatedPhotos, adjacent, stats] = await Promise.all([
     getRelatedPhotos({
       photoId: typedPhoto.id,
       collectionId: standardCollections[0]?.id,
@@ -107,7 +100,13 @@ async function PhotoDetailContent({
       monthIndex,
     }),
     getAdjacentPhotos(typedPhoto.id, typedPhoto.created_at ?? null),
+    getPhotoStats(typedPhoto.id),
   ]);
+  const photoWithStats: Photo = {
+    ...typedPhoto,
+    downloads: stats.downloads,
+    shares: stats.shares,
+  };
   const references: ReferenceLink[] = [
     ...standardCollections.map((c) => ({
       id: c.id,
@@ -188,7 +187,7 @@ async function PhotoDetailContent({
         ]}
       />
       <PhotoDetailView
-        photo={typedPhoto}
+        photo={photoWithStats}
         displayDate={displayDate}
         detailsSlot={detailsSlot}
         prevPhoto={adjacent.prev}

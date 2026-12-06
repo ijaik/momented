@@ -8,9 +8,13 @@ import {
 } from "@/lib/db/mutations";
 import { assertValidUUID, parseEntityFormData } from "@/lib/utils/validation";
 
-function revalidate(kind: "collection" | "rule", id?: string) {
-  if (kind === "collection") revalidateCollections(id);
-  else revalidateRules(id);
+function revalidate(
+  kind: "collection" | "rule",
+  id?: string,
+  photoIds?: string[],
+) {
+  if (kind === "collection") revalidateCollections(id, photoIds);
+  else revalidateRules(id, photoIds);
 }
 async function deleteCollection(
   kind: "collection" | "rule",
@@ -37,7 +41,7 @@ async function createCollection(
     cover_photo_id,
     photoIds,
   });
-  revalidate(kind, id);
+  revalidate(kind, id, photoIds);
   return { success: true };
 }
 async function editCollection(
@@ -57,7 +61,7 @@ async function editCollection(
     cover_photo_id,
     photoIds,
   });
-  revalidate(kind, id);
+  revalidate(kind, id, photoIds);
   return { success: true };
 }
 export async function createCollectionAction(

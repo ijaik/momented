@@ -245,15 +245,22 @@ export async function createCollectionInDb(
       : await db.from("rule_collections").insert([row]).select("id").single();
   if (error || !data)
     throw new Error(error?.message || "Failed to create collection");
-  await syncJunction(
-    db,
-    kind === "collection" ? "photo_collections" : "photo_rule_collections",
-    kind === "collection" ? "collection_id" : "rule_id",
-    data.id,
-    "photo_id",
-    params.photoIds,
-    { skipDelete: true },
-  );
+  try {
+    await syncJunction(
+      db,
+      kind === "collection" ? "photo_collections" : "photo_rule_collections",
+      kind === "collection" ? "collection_id" : "rule_id",
+      data.id,
+      "photo_id",
+      params.photoIds,
+      { skipDelete: true },
+    );
+  } catch (err) {
+    await (kind === "collection"
+      ? db.from("collections").delete().eq("id", data.id)
+      : db.from("rule_collections").delete().eq("id", data.id));
+    throw err;
+  }
   return data.id;
 }
 export async function updateCollectionInDb(

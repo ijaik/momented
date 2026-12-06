@@ -3,7 +3,7 @@ import { siteConfig } from "@/config/site";
 import { checkApiRateLimit } from "@/lib/auth/rateLimit";
 import { extractClientIp } from "@/lib/auth/request";
 import { buildSignedDownloadUrl } from "@/lib/cloudinary/cloudinary";
-import { buildCloudinaryUrl } from "@/lib/cloudinary/cloudinaryUtils";
+import { getOptimizedImageUrl } from "@/lib/cloudinary/cloudinaryUtils";
 import { getStaticFallbackPhoto } from "@/lib/constants/fallbackPhotos";
 import { type ApiPhoto, getPublicApiPhotosPool } from "@/lib/db/queries";
 
@@ -162,18 +162,8 @@ export async function GET(request: NextRequest) {
   if (pool.length === 0) pool = photos;
   const photo = pool[Math.floor(Math.random() * pool.length)];
   // Allowed Cloudinary Strict Transformations (Fast ~200-400KB WebP/AVIF delivery)
-  const wallpaperUrl = buildCloudinaryUrl(photo.cloudinary_url, [
-    "f_auto",
-    "c_limit",
-    "w_1920",
-    "q_auto",
-  ]);
-  const thumbnailUrl = buildCloudinaryUrl(photo.cloudinary_url, [
-    "f_auto",
-    "c_limit",
-    "w_640",
-    "q_auto",
-  ]);
+  const wallpaperUrl = getOptimizedImageUrl(photo.cloudinary_url, 1920);
+  const thumbnailUrl = getOptimizedImageUrl(photo.cloudinary_url, 640);
   const edgeFallbackFilename =
     (photo.height ?? 0) >= (photo.width ?? 0)
       ? "fallback-portrait.jpg"

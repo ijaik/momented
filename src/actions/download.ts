@@ -1,8 +1,8 @@
 "use server";
-import { updateTag } from "next/cache";
 import { siteConfig } from "@/config/site";
 import { checkRateLimit } from "@/lib/auth/rateLimit";
 import { getClientIp } from "@/lib/auth/request";
+import { revalidatePhotoStats } from "@/lib/cache/tags";
 import { buildSignedDownloadUrl } from "@/lib/cloudinary/cloudinary";
 import { getAdminDb } from "@/lib/db/supabase-admin";
 import {
@@ -35,7 +35,7 @@ export async function getDownloadUrlAction({
   let updatedCount: number | undefined;
   try {
     updatedCount = await incrementDownload(photoId);
-    updateTag(`photo-${photoId}`);
+    revalidatePhotoStats(photoId);
   } catch (err) {
     console.warn("Could not increment download count:", err);
   }
@@ -88,7 +88,7 @@ export async function incrementShare(photoId: string): Promise<number | null> {
       console.warn("Increment shares database error:", error.message || error);
       return null;
     }
-    updateTag(`photo-${photoId}`);
+    revalidatePhotoStats(photoId);
     return Number(data);
   } catch (err) {
     console.warn("Failed to increment share count:", err);

@@ -31,6 +31,18 @@ export async function getAdminPhotos(): Promise<PhotoItem[]> {
     rules: row.rules ?? [],
   }));
 }
+interface RawAdminPhotoRef {
+  id: string;
+  cloudinary_url: string;
+  title: string | null;
+}
+function mapCollectionPhotoRefs(photos: unknown) {
+  return ((photos ?? []) as RawAdminPhotoRef[]).map((p) => ({
+    id: p.id,
+    cloudinary_url: p.cloudinary_url,
+    title: p.title ?? undefined,
+  }));
+}
 async function fetchAdminBaseItems(
   table: "collections" | "rule_collections",
   junctionTable: "photo_collections" | "photo_rule_collections",
@@ -50,17 +62,7 @@ async function fetchAdminBaseItems(
     title: row.title,
     description: row.description,
     cover_photo_id: row.cover_photo_id,
-    photos: (
-      (row.photos ?? []) as {
-        id: string;
-        cloudinary_url: string;
-        title: string | null;
-      }[]
-    ).map((p) => ({
-      id: p.id,
-      cloudinary_url: p.cloudinary_url,
-      title: p.title ?? undefined,
-    })),
+    photos: mapCollectionPhotoRefs(row.photos),
   }));
 }
 export function getAdminCollections(): Promise<BaseItem[]> {
@@ -84,17 +86,7 @@ export async function getAdminCalendarCollections(): Promise<CalendarItem[]> {
     title: row.title,
     description: row.description,
     cover_photo_id: row.cover_photo_id,
-    photos: (
-      (row.photos ?? []) as {
-        id: string;
-        cloudinary_url: string;
-        title: string | null;
-      }[]
-    ).map((p) => ({
-      id: p.id,
-      cloudinary_url: p.cloudinary_url,
-      title: p.title ?? undefined,
-    })),
+    photos: mapCollectionPhotoRefs(row.photos),
   }));
 }
 export async function getAdminSeries(): Promise<SeriesAdminItem[]> {

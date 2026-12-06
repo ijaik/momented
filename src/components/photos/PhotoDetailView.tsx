@@ -1,26 +1,14 @@
-"use client";
-import { ArrowLeft, ArrowRight, Maximize2 } from "lucide-react";
-import dynamic from "next/dynamic";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useRef } from "react";
-import DownloadButton from "@/components/photos/DownloadButton";
-import ShareButton from "@/components/photos/ShareButton";
-import WallpaperPreviewButton from "@/components/photos/WallpaperPreviewButton";
+import type { ReactNode } from "react";
+import PhotoMediaActions from "@/components/photos/PhotoMediaActions";
+import PhotoStageLightbox from "@/components/photos/PhotoStageLightbox";
 import { siteConfig } from "@/config/site";
 import { formatDownloadFilename } from "@/lib/cloudinary/cloudinaryUtils";
-import {
-  isEditableEventTarget,
-  useFullscreenMaximize,
-} from "@/lib/hooks/useFullscreenMaximize";
 import { getPhotoAlt } from "@/lib/utils/photo";
 import type { Photo } from "@/types";
 
-const FullscreenDialog = dynamic(
-  () => import("@/components/ui/FullscreenDialog"),
-  { ssr: false },
-);
 interface PhotoDetailViewProps {
   photo: Photo;
   displayDate: string;
@@ -35,38 +23,14 @@ export default function PhotoDetailView({
   prevPhoto,
   nextPhoto,
 }: PhotoDetailViewProps) {
-  const router = useRouter();
-  const { isMaximized, toggleMaximize, exitMaximize } = useFullscreenMaximize();
-  const maximizeButtonRef = useRef<HTMLButtonElement>(null);
-  const handleExitMaximize = () => {
-    void exitMaximize();
-    maximizeButtonRef.current?.focus();
-  };
   const title = photo.title || "Untitled Momented";
   const alt = getPhotoAlt(photo, "A Momented Photograph");
   const fileName = formatDownloadFilename(photo.title);
   const photoAspect =
     photo.width && photo.height ? photo.width / photo.height : 4 / 3;
   const photoAspectNum = Number(photoAspect.toFixed(4));
-  // Lateral keyboard navigation between photographs (← / →)
-  useEffect(() => {
-    if (isMaximized) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditableEventTarget(e.target)) return;
-      if (e.key === "ArrowLeft" && prevPhoto) {
-        e.preventDefault();
-        router.push(`/photo/${prevPhoto.id}`);
-      } else if (e.key === "ArrowRight" && nextPhoto) {
-        e.preventDefault();
-        router.push(`/photo/${nextPhoto.id}`);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [prevPhoto, nextPhoto, isMaximized, router]);
   return (
     <>
-      {/* Back Link & Lateral Sequential Navigation */}
       <div className="mt-8 sm:mt-12 md:mt-14 flex items-center justify-between border-b border-line/60 pb-4">
         <Link
           href="/photos"
@@ -129,46 +93,44 @@ export default function PhotoDetailView({
         )}
       </div>
       <div className="grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start xl:gap-x-16 mt-6 md:mt-10">
-        {/* Left Column — Light Table Stage */}
         <figure className="min-w-0 lg:sticky lg:top-24">
-          <button
-            ref={maximizeButtonRef}
-            type="button"
-            onClick={toggleMaximize}
-            aria-label="Maximize photograph (Press F)"
-            title="Maximize (F)"
-            className="focus-media group relative mx-auto flex w-full max-w-full cursor-zoom-in items-center justify-center"
-            style={{
-              maxWidth: `min(100%, calc(min(78vh, calc(100vh - 10rem)) * ${photoAspectNum}))`,
-            }}
-          >
-            <div
-              className="relative w-full overflow-hidden select-none"
-              style={{
-                aspectRatio: `${photoAspectNum}`,
-                maxHeight: "min(78vh, calc(100vh - 10rem))",
-              }}
-            >
-              <Image
-                src={photo.cloudinary_url}
-                alt={alt}
-                fill
-                sizes="(max-width: 1024px) 100vw, 750px"
-                preload
-                fetchPriority="high"
-                className="object-contain transition-transform duration-700 ease-editorial group-hover:scale-102"
+          <PhotoStageLightbox
+            title={title}
+            maxWidthExpr={`min(100%, calc(min(78vh, calc(100vh - 10rem)) * ${photoAspectNum}))`}
+            aspectRatio={photoAspectNum}
+            prevHref={prevPhoto ? `/photo/${prevPhoto.id}` : undefined}
+            nextHref={nextPhoto ? `/photo/${nextPhoto.id}` : undefined}
+            fullscreenSrc={photo.cloudinary_url}
+            fullscreenAlt={alt}
+            description={photo.description}
+            actions={
+              <PhotoMediaActions
+                photo={photo}
+                fileName={fileName}
+                shareTitle={title}
+                variant="compact"
+                downloadCount={photo.downloads || 0}
+                shareCount={photo.shares || 0}
               />
-            </div>
-            <span
-              aria-hidden="true"
-              className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-line bg-surface/90 px-3 py-1.5 text-xs font-medium text-ink opacity-0 shadow-xs backdrop-blur-md transition-all duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
-            >
-              <Maximize2 size={13} aria-hidden="true" />
-              <span>Maximize</span>
-            </span>
-          </button>
+            }
+            footer={
+              <p className="text-center text-xs text-muted">
+                {displayDate}
+                {photo.camera_model && ` · Shot on ${photo.camera_model}`}
+                {` · by ${photo.artist || siteConfig.author.name}`}
+              </p>
+            }
+          >
+            <Image
+              src={photo.cloudinary_url}
+              alt={alt}
+              fill
+              sizes="(max-width: 1024px) 100vw, 750px"
+              preload
+              className="object-contain transition-transform duration-700 ease-editorial group-hover:scale-102"
+            />
+          </PhotoStageLightbox>
         </figure>
-        {/* Right Column — Editorial & Metadata Column */}
         <aside className="flex min-w-0 flex-col gap-8 sm:gap-10">
           <header className="border-b border-line/70 pb-6">
             <h1 className="font-serif text-3xl sm:text-4xl lg:text-[2.5rem] leading-[1.08] tracking-tight text-ink font-normal">
@@ -196,92 +158,19 @@ export default function PhotoDetailView({
               <span>by {photo.artist || siteConfig.author.name}</span>
             </p>
           </header>
-          {/* Primary Action Section */}
           <section aria-label="Actions" className="flex flex-col gap-3">
-            <DownloadButton
-              photoId={photo.id}
-              cloudinaryUrl={photo.cloudinary_url}
-              downloadCount={photo.downloads || 0}
+            <PhotoMediaActions
+              photo={photo}
               fileName={fileName}
-              variant="primary"
+              shareTitle={title}
+              variant="stacked"
+              downloadCount={photo.downloads || 0}
+              shareCount={photo.shares || 0}
             />
-            <div className="grid grid-cols-2 gap-3">
-              <ShareButton
-                title={title}
-                photoId={photo.id}
-                imageUrl={photo.cloudinary_url}
-                shareCount={photo.shares || 0}
-              />
-              <WallpaperPreviewButton photo={photo} fileName={fileName} />
-            </div>
           </section>
           {detailsSlot}
         </aside>
       </div>
-      {/* Fullscreen Dialog */}
-      {isMaximized && (
-        <FullscreenDialog
-          isOpen={isMaximized}
-          onClose={handleExitMaximize}
-          title={title}
-          subtitle={
-            photo.description ? (
-              <p className="text-xs text-muted truncate max-w-md">
-                {photo.description}
-              </p>
-            ) : undefined
-          }
-          actions={
-            <>
-              <WallpaperPreviewButton
-                photo={photo}
-                fileName={fileName}
-                variant="compact"
-              />
-              <DownloadButton
-                photoId={photo.id}
-                cloudinaryUrl={photo.cloudinary_url}
-                downloadCount={photo.downloads || 0}
-                fileName={fileName}
-                variant="compact"
-              />
-              <ShareButton
-                title={title}
-                photoId={photo.id}
-                imageUrl={photo.cloudinary_url}
-                shareCount={photo.shares || 0}
-                variant="compact"
-              />
-            </>
-          }
-          footer={
-            <p className="text-center text-xs text-muted">
-              {displayDate}
-              {photo.camera_model && ` · Shot on ${photo.camera_model}`}
-              {` · by ${photo.artist || siteConfig.author.name}`}
-            </p>
-          }
-          ariaLabel={`${title} fullscreen viewer`}
-        >
-          <button
-            type="button"
-            onClick={handleExitMaximize}
-            aria-label="Minimize fullscreen view (Esc)"
-            className="relative flex h-full w-full cursor-zoom-out items-center justify-center border-0 bg-transparent p-0"
-          >
-            <Image
-              src={photo.cloudinary_url}
-              alt={alt}
-              fill
-              loading="eager"
-              fetchPriority="high"
-              sizes="100vw"
-              className="object-contain pointer-events-none select-none"
-              draggable={false}
-            />
-          </button>
-        </FullscreenDialog>
-      )}
     </>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   buildCloudinaryUrl,
   formatDownloadFilename,
+  getOptimizedImageUrl,
   getSocialShareImageUrl,
 } from "@/lib/cloudinary/cloudinaryUtils";
 
@@ -42,6 +43,20 @@ describe("cloudinaryUtils", () => {
       const transformed = buildCloudinaryUrl(url, ["w_800"]);
       expect(transformed).toBe(
         "https://res.cloudinary.com/demo/image/upload/w_800/v123/sample.jpg",
+      );
+    });
+  });
+  describe("getOptimizedImageUrl", () => {
+    it("emits Cloudinary Strict Transformation strings matching allowed presets", () => {
+      const url =
+        "https://res.cloudinary.com/demo/image/upload/v12345/sample.jpg";
+      expect(getOptimizedImageUrl(url, 1920)).toBe(
+        "https://res.cloudinary.com/demo/image/upload/c_limit,f_auto,q_auto,w_1920/v12345/sample.jpg",
+      );
+      expect(
+        getOptimizedImageUrl(url, 1600, { quality: "auto", format: "jpg" }),
+      ).toBe(
+        "https://res.cloudinary.com/demo/image/upload/c_limit,w_1600,q_auto,f_jpg/v12345/sample.jpg",
       );
     });
   });

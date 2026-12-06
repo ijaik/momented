@@ -14,6 +14,7 @@ interface CoverCardItem {
   cover_photo_id?: string | null;
   photos?: CoverCardPhoto[];
   cloudinary_url?: string;
+  photoCount?: number;
 }
 interface CoverCardProps {
   item: CoverCardItem;
@@ -41,7 +42,7 @@ export default function CoverCard({
     item.cloudinary_url ||
     item.photos?.find((p) => p.id === item.cover_photo_id)?.cloudinary_url ||
     item.photos?.[0]?.cloudinary_url;
-  const photoCount = item.photos?.length || 0;
+  const photoCount = item.photoCount ?? item.photos?.length ?? 0;
   const singular = countLabel?.singular || "photograph";
   const plural = countLabel?.plural || "photographs";
   const aspectClass =
@@ -64,7 +65,6 @@ export default function CoverCard({
               fill
               preload={preload}
               loading={loading}
-              fetchPriority={preload ? "high" : undefined}
               sizes={sizes}
               className="object-cover transition-transform duration-700 ease-editorial group-hover:scale-102"
             />

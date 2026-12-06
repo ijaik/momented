@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 import { siteConfig } from "@/config/site";
-import { buildCloudinaryUrl } from "@/lib/cloudinary/cloudinaryUtils";
+import { getOptimizedImageUrl } from "@/lib/cloudinary/cloudinaryUtils";
 import {
   getCalendarCollectionsList,
   getCuratedCollections,
@@ -25,7 +25,7 @@ function getMaxDate(
 }
 function optimizeImageUrl(url: string | null | undefined): string | null {
   if (!url) return null;
-  return buildCloudinaryUrl(url, ["c_limit", "w_1920", "q_auto", "f_jpg"]);
+  return getOptimizedImageUrl(url, 1600, { format: "jpg" }) || null;
 }
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   "use cache";
@@ -43,29 +43,51 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const latestPhotoDate = photos[0]?.created_at
     ? new Date(photos[0].created_at)
     : fallbackDate;
-  const activeCalendarRoutes: MetadataRoute.Sitemap = (calendarsRes.data ?? [])
-    .filter(
-      (cal) =>
-        Array.isArray(cal.photos) &&
-        cal.photos.some((p) => Boolean(p?.id && p?.cloudinary_url)),
-    )
-    .map((cal) => {
-      const validPhotos = (cal.photos ?? []).filter((p) =>
-        Boolean(p?.cloudinary_url),
-      );
-      const photoUrls = validPhotos
-        .map((p) => optimizeImageUrl(p.cloudinary_url))
-        .filter((u): u is string => Boolean(u))
-        .slice(0, 5);
-      const calPhotoDates = (cal.photos ?? []).map(
-        (p) => (p as { created_at?: string | null })?.created_at,
-      );
-      return {
-        url: `${siteConfig.url}/collections/calendar/${cal.id}`,
-        lastModified: getMaxDate(calPhotoDates, latestPhotoDate),
-        ...(photoUrls.length > 0 ? { images: photoUrls } : {}),
-      };
-    });
+  const toCollectionRoutes = (
+    items:
+      | {
+          id: string | number;
+          created_at?: string | null;
+          photos?:
+            | {
+                id?: string;
+                cloudinary_url?: string | null;
+                created_at?: string | null;
+              }[]
+            | null;
+        }[]
+      | null,
+    pathPrefix: string,
+    requirePhotoId = false,
+  ): MetadataRoute.Sitemap =>
+    (items ?? [])
+      .filter((item) =>
+        Array.isArray(item.photos) && requirePhotoId
+          ? item.photos.some((p) => Boolean(p?.id && p?.cloudinary_url))
+          : Boolean(item.photos?.length),
+      )
+      .map((item) => {
+        const images = (item.photos ?? [])
+          .map((p) => optimizeImageUrl(p?.cloudinary_url))
+          .filter((url): url is string => Boolean(url))
+          .slice(0, 5);
+        const dates = [
+          item.created_at,
+          ...(item.photos ?? []).map((p) => p?.created_at),
+        ];
+        return {
+          url: `${siteConfig.url}${pathPrefix}/${item.id}`,
+          lastModified: getMaxDate(dates, latestPhotoDate),
+          ...(images.length > 0 ? { images } : {}),
+        };
+      });
+  const activeCalendarRoutes = toCollectionRoutes(
+    calendarsRes.data,
+    "/collections/calendar",
+    true,
+  );
+  const collectionRoutes = toCollectionRoutes(curatedRes.data, "/collections");
+  const ruleRoutes = toCollectionRoutes(rulesRes.data, "/collections/rules");
   const seriesDates = (seriesRes.data ?? []).map((s) => s.created_at);
   const collectionDates = (curatedRes.data ?? []).map((c) => c.created_at);
   const ruleDates = (rulesRes.data ?? []).map((r) => r.created_at);
@@ -124,44 +146,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...(optUrl ? { images: [optUrl] } : {}),
     };
   });
-  const buildCollectionRoutes = (
-    items:
-      | {
-          id: string;
-          created_at?: string | null;
-          photos?:
-            | {
-                cloudinary_url?: string | null;
-                created_at?: string | null;
-              }[]
-            | null;
-        }[]
-      | null,
-    pathPrefix: string,
-  ): MetadataRoute.Sitemap =>
-    (items ?? [])
-      .filter((item) => item.photos && item.photos.length > 0)
-      .map((item) => {
-        const validImages = (item.photos ?? [])
-          .map((p) => optimizeImageUrl(p?.cloudinary_url))
-          .filter((url): url is string => Boolean(url));
-        const dates = [
-          item.created_at,
-          ...(item.photos ?? []).map((p) => p?.created_at),
-        ];
-        return {
-          url: `${siteConfig.url}${pathPrefix}/${item.id}`,
-          lastModified: getMaxDate(dates, latestPhotoDate),
-          ...(validImages.length > 0
-            ? { images: validImages.slice(0, 5) }
-            : {}),
-        };
-      });
-  const collectionRoutes = buildCollectionRoutes(
-    curatedRes.data,
-    "/collections",
-  );
-  const ruleRoutes = buildCollectionRoutes(rulesRes.data, "/collections/rules");
   const seriesRoutes: MetadataRoute.Sitemap = (seriesRes.data ?? [])
     .map((s) => ({
       id: s.id,

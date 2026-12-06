@@ -31,7 +31,7 @@ export default function CollectionsTabs({
       aria-label="Collection categories"
       className="mb-10 sm:mb-12 flex items-center justify-start overflow-x-auto border-b border-line/70"
     >
-      <div className="flex items-center gap-7 sm:gap-9">
+      <div className="anchor-tabs flex items-center gap-7 sm:gap-9">
         {TAB_LABELS.map((t) => {
           const isActive = t.key === activeTab;
           return (
@@ -39,9 +39,9 @@ export default function CollectionsTabs({
               key={t.key}
               href={t.href}
               aria-current={isActive ? "page" : undefined}
-              className={`relative pb-3.5 text-xs sm:text-sm font-medium uppercase tracking-wider transition-colors duration-150 whitespace-nowrap ${
+              className={`anchor-tab relative pb-3.5 text-xs sm:text-sm font-medium uppercase tracking-wider transition-colors duration-150 whitespace-nowrap ${
                 isActive
-                  ? "text-ink font-semibold after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:rounded-full after:bg-ink"
+                  ? "text-ink font-semibold"
                   : "text-muted hover:text-ink"
               }`}
             >

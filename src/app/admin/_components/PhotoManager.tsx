@@ -232,7 +232,7 @@ export default function PhotoManager({
               <output
                 aria-live="polite"
                 className={`text-xs ${
-                  uploadState.phase === "error" ? "text-signal" : "text-muted"
+                  uploadState.phase === "error" ? "text-danger" : "text-muted"
                 }`}
               >
                 {uploadState.phase === "active"

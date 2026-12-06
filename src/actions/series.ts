@@ -25,7 +25,7 @@ export async function createSeriesAction(
     cover_photo_id,
     photoIds,
   });
-  revalidateSeries(id);
+  revalidateSeries(id, photoIds);
   return { success: true, id };
 }
 export async function editSeriesAction(
@@ -44,7 +44,7 @@ export async function editSeriesAction(
     cover_photo_id,
     photoIds,
   });
-  revalidateSeries(id);
+  revalidateSeries(id, photoIds);
   return { success: true };
 }
 export async function deleteSeriesAction(

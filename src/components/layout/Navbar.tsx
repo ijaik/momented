@@ -56,11 +56,9 @@ export default function Navbar() {
     };
     mql.addEventListener("change", onBreakpointChange);
     document.addEventListener("keydown", closeOnEscape);
-    document.body.style.overflow = "hidden";
     return () => {
       mql.removeEventListener("change", onBreakpointChange);
       document.removeEventListener("keydown", closeOnEscape);
-      document.body.style.overflow = "";
     };
   }, [isOpen]);
   return (
@@ -178,7 +176,7 @@ export default function Navbar() {
                       style={{
                         transitionDelay: isOpen ? `${i * 40}ms` : "0ms",
                       }}
-                      className={`group flex cursor-pointer items-center justify-between border-b border-line/50 py-4 text-base font-medium transition-colors duration-200 motion-reduce:transition-delay-0 motion-reduce:transition-none ${
+                      className={`group flex cursor-pointer items-center justify-between border-b border-line/50 py-4 text-base font-medium transition-colors duration-200 motion-reduce:delay-0 motion-reduce:transition-none ${
                         active ? "text-ink" : "text-muted hover:text-ink"
                       }`}
                     >
@@ -192,7 +190,7 @@ export default function Navbar() {
                         <ArrowRight
                           size={15}
                           aria-hidden="true"
-                          className="text-muted/35 transition-transform duration-200 group-hover:translate-x-0.5"
+                          className="text-muted/35 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none"
                         />
                       )}
                     </Link>

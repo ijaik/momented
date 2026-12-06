@@ -11,10 +11,19 @@ export default function AdminError({
   useEffect(() => {
     console.error("Admin dashboard error:", error);
   }, [error]);
+  const rawMessage = error.message || "";
+  const isRedactedServerError =
+    rawMessage.includes("Server Components render") ||
+    Boolean(error.digest && !rawMessage);
   const isNetworkError =
-    error.message?.includes("fetch failed") ||
-    error.message?.includes("ENOTFOUND") ||
-    error.message?.includes("timeout");
+    rawMessage.includes("fetch failed") ||
+    rawMessage.includes("ENOTFOUND") ||
+    rawMessage.includes("timeout");
+  const description = isNetworkError
+    ? "The request to Supabase timed out or failed to resolve. Please check your connection and retry."
+    : isRedactedServerError || !rawMessage
+      ? "An unexpected error occurred while loading dashboard data."
+      : rawMessage;
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
       <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-danger/10 text-danger">
@@ -25,12 +34,12 @@ export default function AdminError({
           ? "Database connection interrupted"
           : "Could not load admin dashboard"}
       </h2>
-      <p className="mt-2 max-w-md text-sm text-muted">
-        {isNetworkError
-          ? "The request to Supabase timed out or failed to resolve. Please check your connection and retry."
-          : error.message ||
-            "An unexpected error occurred while loading dashboard data."}
-      </p>
+      <p className="mt-2 max-w-md text-sm text-muted">{description}</p>
+      {error.digest && (
+        <p className="mt-1.5 font-mono text-[11px] text-faint">
+          Reference: {error.digest}
+        </p>
+      )}
       <button
         type="button"
         onClick={() => reset()}

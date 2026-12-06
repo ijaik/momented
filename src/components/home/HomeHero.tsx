@@ -43,7 +43,7 @@ export default function HomeHero({ heroPhoto }: HomeHeroProps) {
   return (
     <section
       aria-label="Introduction and featured photograph"
-      className="relative left-1/2 right-1/2 ml-[-50vw] mr-[-50vw] w-screen -mt-16 sm:-mt-20 md:-mt-24 xl:-mt-28 overflow-hidden select-none"
+      className="relative left-1/2 -translate-x-1/2 w-screen -mt-16 sm:-mt-20 md:-mt-24 xl:-mt-28 overflow-hidden select-none"
     >
       <div className="relative min-h-[82svh] sm:min-h-[88svh] w-full flex flex-col justify-between">
         <Image
@@ -51,7 +51,6 @@ export default function HomeHero({ heroPhoto }: HomeHeroProps) {
           alt={title}
           fill
           preload
-          fetchPriority="high"
           sizes="100vw"
           className="object-cover object-center"
         />

@@ -22,9 +22,6 @@ export default function PhotoGrid({
             <PhotoCard
               photo={photo}
               preload={prioritizeFirst && index === 0}
-              fetchPriority={
-                prioritizeFirst && index === 0 ? "high" : undefined
-              }
               loading={
                 prioritizeFirst && (index === 1 || index === 2)
                   ? "eager"

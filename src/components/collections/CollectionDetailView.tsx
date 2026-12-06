@@ -11,7 +11,7 @@ import {
   getRuleCollectionById,
 } from "@/lib/db/queries";
 import { breadcrumbJsonLd, collectionPageJsonLd } from "@/lib/seo/jsonLd";
-import { buildPageMetadata } from "@/lib/seo/metadata";
+import { buildNotFoundMetadata, buildPageMetadata } from "@/lib/seo/metadata";
 import { isValidUUID } from "@/lib/utils/validation";
 export type CollectionKind = "collection" | "rule";
 const COLLECTION_KIND_CONFIG = {
@@ -52,19 +52,9 @@ export async function buildCollectionDetailMetadata(
   id: string,
 ): Promise<Metadata> {
   const cfg = COLLECTION_KIND_CONFIG[kind];
-  if (!isValidUUID(id)) {
-    return {
-      title: cfg.notFoundTitle,
-      robots: { index: false, follow: false },
-    };
-  }
+  if (!isValidUUID(id)) return buildNotFoundMetadata(cfg.notFoundTitle);
   const [{ data: collection }, { data: photos }] = await cfg.fetchDetail(id);
-  if (!collection) {
-    return {
-      title: cfg.notFoundTitle,
-      robots: { index: false, follow: false },
-    };
-  }
+  if (!collection) return buildNotFoundMetadata(cfg.notFoundTitle);
   return buildPageMetadata({
     title: collection.title,
     description:

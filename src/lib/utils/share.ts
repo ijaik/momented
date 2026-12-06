@@ -1,10 +1,6 @@
-import { buildCloudinaryUrl } from "@/lib/cloudinary/cloudinaryUtils";
-
-function toJpegUrl(imageUrl: string): string {
-  return buildCloudinaryUrl(imageUrl, ["c_limit", "w_1600", "q_auto", "f_jpg"]);
-}
+import { getOptimizedImageUrl } from "@/lib/cloudinary/cloudinaryUtils";
 export async function imageUrlToFile(imageUrl: string): Promise<File | null> {
-  const jpegUrl = toJpegUrl(imageUrl);
+  const jpegUrl = getOptimizedImageUrl(imageUrl, 1600, { format: "jpg" });
   try {
     const response = await fetch(jpegUrl);
     if (!response.ok)

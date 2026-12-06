@@ -1,8 +1,6 @@
 "use client";
 import {
   ArrowUpRight,
-  Check,
-  Copy,
   Download,
   ExternalLink,
   Loader2,
@@ -10,7 +8,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
-import { useCopyToClipboard } from "@/lib/hooks/useCopyToClipboard";
+import CopyButton from "@/components/ui/CopyButton";
 
 const emptySubscribe = () => () => {};
 function getClientOrigin(): string {
@@ -27,7 +25,6 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
   const [orientation, setOrientation] = useState<string>("all");
   const [mode, setMode] = useState<ApiMode>("json");
   const [loading, setLoading] = useState(false);
-  const { copied, copy } = useCopyToClipboard();
   const [responseTime, setResponseTime] = useState<number | null>(null);
   const [rateLimitInfo, setRateLimitInfo] = useState<{
     remaining: string | null;
@@ -75,10 +72,6 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
         setLoading(false);
       }
     } else window.open(fullUrl, "_blank"); // For redirect or download modes, open target URL directly
-  };
-  const handleCopyJson = async () => {
-    if (!result) return;
-    await copy(JSON.stringify(result, null, 2));
   };
   const photoData = (result?.data as Record<string, unknown>) || null;
   const imageData = (photoData?.image as Record<string, unknown>) || null;
@@ -236,27 +229,10 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
               <span className="editorial-label text-ink font-medium">
                 JSON Response
               </span>
-              <div className="flex items-center gap-2">
-                <span
-                  className="text-[11px] font-mono text-ink"
-                  role="status"
-                  aria-live="polite"
-                >
-                  {copied ? "Copied" : ""}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyJson}
-                  aria-label="Copy API response JSON"
-                  className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-sm text-muted transition-colors hover:bg-soft hover:text-ink focus-visible:ring-1 focus-visible:ring-ink"
-                >
-                  {copied ? (
-                    <Check size={13} className="text-ink" aria-hidden="true" />
-                  ) : (
-                    <Copy size={13} aria-hidden="true" />
-                  )}
-                </button>
-              </div>
+              <CopyButton
+                text={JSON.stringify(result, null, 2)}
+                label="API response JSON"
+              />
             </div>
             <pre className="max-h-80 overflow-auto rounded-lg border border-line/70 bg-paper/80 p-4 font-mono text-xs leading-relaxed text-ink/90">
               <code>{JSON.stringify(result, null, 2)}</code>
@@ -265,7 +241,7 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
         </div>
       )}
       {error && (
-        <div className="mt-5 rounded-lg border border-red-500/20 bg-red-500/5 p-4 text-xs font-mono text-red-600 dark:text-red-400">
+        <div className="mt-5 rounded-lg border border-danger/20 bg-danger-soft p-4 text-xs font-mono text-danger">
           Error: {error}
         </div>
       )}

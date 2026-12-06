@@ -24,7 +24,7 @@ export default function FullscreenDialog({
   ariaLabel = "Fullscreen view",
 }: FullscreenDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  useNativeDialog(dialogRef, isOpen);
+  useNativeDialog(dialogRef, isOpen, onClose, false);
   if (!isOpen) return null;
   return (
     <dialog
@@ -34,7 +34,7 @@ export default function FullscreenDialog({
         e.preventDefault();
         onClose();
       }}
-      className="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none [&:not([open])]:hidden open:flex flex-col justify-between overflow-hidden bg-paper/97 backdrop-blur-2xl safe-fullscreen-inset select-none border-0 outline-hidden overscroll-contain animate-[dialog-backdrop-in_220ms_cubic-bezier(0.16,1,0.3,1)]"
+      className="top-layer-transition fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none open:flex flex-col justify-between overflow-hidden bg-paper/97 backdrop-blur-2xl safe-fullscreen-inset select-none border-0 outline-hidden overscroll-contain"
     >
       <header className="flex w-full items-center justify-between gap-4 border-b border-line/60 pb-3.5">
         <div className="min-w-0">

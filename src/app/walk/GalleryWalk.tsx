@@ -1,5 +1,4 @@
 "use client";
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Photo } from "@/types";
@@ -85,15 +84,6 @@ export default function GalleryWalk({ photos }: { photos: Photo[] }) {
       }
       className="fixed inset-0 w-dvw h-dvh overflow-hidden select-none font-sans bg-paper text-ink touch-none"
     >
-      <h1 className="sr-only">Gallery Walk — Momented</h1>
-      <Link
-        href="/"
-        className="fixed top-5 left-5 z-20 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface/90 backdrop-blur-md border border-line text-xs font-mono uppercase tracking-widest text-muted hover:text-ink transition-colors shadow-xs"
-        title="Exit to Momented Home"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>Exit</span>
-      </Link>
       <main
         id="gallery"
         className="absolute inset-0 cursor-grab active:cursor-grabbing"
@@ -106,17 +96,6 @@ export default function GalleryWalk({ photos }: { photos: Photo[] }) {
           Interactive 3D gallery corridor is unavailable without WebGL.
         </canvas>
       </main>
-      <nav aria-label="Photographs in this corridor" className="sr-only">
-        <ul>
-          {photos.map((p, index) => (
-            <li key={p.id}>
-              <Link href={`/photo/${p.id}`}>
-                {p.title || `Frame ${index + 1}`}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
       {webGlError && (
         <div
           role="alert"

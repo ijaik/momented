@@ -1,9 +1,9 @@
 import { describe, expect, it, mock } from "bun:test";
 import { SignJWT } from "jose";
+import { NextRequest } from "next/server";
 
 process.env.ADMIN_SESSION_SECRET =
   "this_is_a_secure_test_admin_session_secret_12345";
-// Mock Supabase admin DB
 const mockSessions = new Map<
   string,
   { id: string; expires_at: string; ip_address: string | null }
@@ -72,7 +72,9 @@ const {
   isValidAdminToken,
   invalidateAdminSession,
   invalidateAllAdminSessions,
+  SESSION_COOKIE,
 } = await import("@/lib/auth/auth");
+const { proxy } = await import("@/proxy");
 describe("Database-Backed Admin Session Management", () => {
   it("creates a stateful session and signs a valid JWT", async () => {
     const token = await createAdminSession({ ip: "192.168.1.1" });
@@ -84,7 +86,6 @@ describe("Database-Backed Admin Session Management", () => {
     expect(isValid).toBe(true);
   });
   it("defends against leaked ADMIN_SESSION_SECRET: forged JWT without DB session is rejected", async () => {
-    // Attacker has ADMIN_SESSION_SECRET and generates a valid JWT signature
     const secret = new TextEncoder().encode(process.env.ADMIN_SESSION_SECRET);
     const forgedToken = await new SignJWT({
       admin: true,
@@ -96,10 +97,8 @@ describe("Database-Backed Admin Session Management", () => {
       .setIssuedAt()
       .setExpirationTime("100y")
       .sign(secret);
-    // Cryptographic signature is valid
     const parsed = await parseAdminToken(forgedToken);
     expect(parsed?.sessionId).toBe("00000000-0000-0000-0000-000000000000");
-    // BUT authoritative database verification REJECTS it because session was not created via password login
     const isValid = await isValidAdminToken(forgedToken);
     expect(isValid).toBe(false);
   });
@@ -125,9 +124,7 @@ describe("Database-Backed Admin Session Management", () => {
       throw new Error("Parsed token sessionId is undefined");
     const isValidBefore = await isValidAdminToken(token);
     expect(isValidBefore).toBe(true);
-    // Logout
     await invalidateAdminSession(parsed.sessionId);
-    // Immediately revoked
     const isValidAfter = await isValidAdminToken(token);
     expect(isValidAfter).toBe(false);
   });
@@ -136,9 +133,7 @@ describe("Database-Backed Admin Session Management", () => {
     const laptopToken = await createAdminSession({ ip: "laptop-ip" });
     expect(await isValidAdminToken(phoneToken)).toBe(true);
     expect(await isValidAdminToken(laptopToken)).toBe(true);
-    // Global logout
     await invalidateAllAdminSessions();
-    // Both are revoked immediately
     expect(await isValidAdminToken(phoneToken)).toBe(false);
     expect(await isValidAdminToken(laptopToken)).toBe(false);
   });
@@ -159,5 +154,50 @@ describe("Database-Backed Admin Session Management", () => {
       .sign(secret);
     const isValid = await isValidAdminToken(token);
     expect(isValid).toBe(false);
+  });
+});
+describe("Admin Proxy Session Validation", () => {
+  it("redirects revoked DB session tokens from /admin to /admin/login and clears the cookie", async () => {
+    const token = await createAdminSession({ ip: "10.0.0.2" });
+    const parsed = await parseAdminToken(token);
+    if (!parsed?.sessionId) throw new Error("Missing sessionId");
+    await invalidateAdminSession(parsed.sessionId);
+    const req = new NextRequest("http://localhost:3000/admin", {
+      headers: { cookie: `${SESSION_COOKIE}=${token}` },
+    });
+    const res = await proxy(req);
+    expect(res.status).toBe(307);
+    expect(new URL(res.headers.get("location") ?? "").pathname).toBe(
+      "/admin/login",
+    );
+    expect(res.cookies.get(SESSION_COOKIE)?.value).toBe("");
+  });
+  it("keeps revoked DB session tokens on /admin/login and clears the stale cookie", async () => {
+    const token = await createAdminSession({ ip: "10.0.0.3" });
+    const parsed = await parseAdminToken(token);
+    if (!parsed?.sessionId) throw new Error("Missing sessionId");
+    await invalidateAdminSession(parsed.sessionId);
+    const req = new NextRequest("http://localhost:3000/admin/login", {
+      headers: { cookie: `${SESSION_COOKIE}=${token}` },
+    });
+    const res = await proxy(req);
+    expect(res.status).toBe(200);
+    expect(res.cookies.get(SESSION_COOKIE)?.value).toBe("");
+  });
+  it("allows valid active sessions into /admin and redirects them away from /admin/login", async () => {
+    const token = await createAdminSession({ ip: "10.0.0.4" });
+    const adminReq = new NextRequest("http://localhost:3000/admin", {
+      headers: { cookie: `${SESSION_COOKIE}=${token}` },
+    });
+    const adminRes = await proxy(adminReq);
+    expect(adminRes.status).toBe(200);
+    const loginReq = new NextRequest("http://localhost:3000/admin/login", {
+      headers: { cookie: `${SESSION_COOKIE}=${token}` },
+    });
+    const loginRes = await proxy(loginReq);
+    expect(loginRes.status).toBe(307);
+    expect(new URL(loginRes.headers.get("location") ?? "").pathname).toBe(
+      "/admin",
+    );
   });
 });

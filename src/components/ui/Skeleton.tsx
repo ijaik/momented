@@ -38,8 +38,7 @@ export function SkeletonGrid() {
 export function PhotoDetailSkeleton() {
   return (
     <div className="animate-pulse" aria-busy="true">
-      {/* Top Navigation Row */}
-      <div className="mt-6 md:mt-8 flex items-center justify-between border-b border-line/60 pb-4">
+      <div className="mt-8 sm:mt-12 md:mt-14 flex items-center justify-between border-b border-line/60 pb-4">
         <div className="h-3.5 w-28 rounded-xs bg-soft" />
         <div className="flex items-center gap-3">
           <div className="h-3.5 w-12 rounded-xs bg-soft" />
@@ -48,7 +47,6 @@ export function PhotoDetailSkeleton() {
         </div>
       </div>
       <div className="grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start xl:gap-x-16 mt-6 md:mt-10">
-        {/* Left Column — Light Table Stage */}
         <figure className="min-w-0 lg:sticky lg:top-24">
           <div
             className="mx-auto w-full max-w-full bg-soft/60"
@@ -58,9 +56,7 @@ export function PhotoDetailSkeleton() {
             }}
           />
         </figure>
-        {/* Right Column — Editorial & Technical Specification */}
         <aside className="flex min-w-0 flex-col">
-          {/* Header Block */}
           <div className="border-b border-line/70 pb-6">
             <div className="h-8 sm:h-10 w-3/4 rounded-xs bg-soft" />
             <div className="mt-3.5 h-4 w-5/6 rounded-xs bg-soft" />
@@ -70,17 +66,13 @@ export function PhotoDetailSkeleton() {
               <div className="h-3 w-32 rounded-xs bg-soft" />
             </div>
           </div>
-          {/* Action CTAs */}
           <div className="mt-6 flex flex-col gap-2.5">
-            {/* Primary Solid Download */}
             <div className="h-11 w-full rounded-full bg-soft" />
-            {/* Secondary Side-by-Side */}
             <div className="grid grid-cols-2 gap-2.5">
               <div className="h-10 w-full rounded-full border border-line bg-surface" />
               <div className="h-10 w-full rounded-full border border-line bg-surface" />
             </div>
           </div>
-          {/* Hairline EXIF Specification Grid */}
           <div className="mt-8">
             <div className="mb-2.5 h-3 w-32 rounded-xs bg-soft" />
             <div className="grid grid-cols-2 divide-x divide-y divide-line border border-line">

@@ -726,7 +726,7 @@ export default function SeriesManager({
                           }
                           className={`flex flex-col rounded-xl border p-2 text-left transition-all duration-150 active:scale-98 cursor-pointer ${
                             isSelected
-                              ? "border-signal/70 bg-soft shadow-xs"
+                              ? "border-solid/70 bg-soft shadow-xs"
                               : "border-line bg-surface hover:border-ink/20"
                           }`}
                         >
@@ -739,7 +739,7 @@ export default function SeriesManager({
                               className="object-cover"
                             />
                             {isSelected && (
-                              <span className="absolute top-1 right-1 rounded-full bg-signal px-1.5 py-0.5 text-[10px] font-bold text-paper">
+                              <span className="absolute top-1 right-1 rounded-full bg-solid px-1.5 py-0.5 text-[10px] font-bold text-on-solid">
                                 #{slideNumber}
                               </span>
                             )}

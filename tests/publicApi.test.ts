@@ -1,7 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { NextRequest } from "next/server";
 
-// Sample mock photos pool
 const mockPhotos = [
   {
     id: "photo-landscape-1",
@@ -52,7 +51,6 @@ mock.module("@/lib/db/queries", () => ({
     return currentMockPool;
   },
 }));
-// Import after mocking
 const { GET, OPTIONS } = await import("@/app/api/v1/photos/random/route");
 const { clearApiRateLimitForTest } = await import("@/lib/auth/rateLimit");
 describe("Public Wallpaper API (/api/v1/photos/random)", () => {
@@ -243,7 +241,6 @@ describe("Public Wallpaper API (/api/v1/photos/random)", () => {
     currentMockPool = mockPhotos;
     const testIp = "203.0.113.42";
     clearApiRateLimitForTest(testIp);
-    // Make 60 requests to consume the quota
     for (let i = 0; i < 60; i++) {
       const req = new NextRequest(
         "https://momented.vercel.app/api/v1/photos/random",
@@ -252,7 +249,6 @@ describe("Public Wallpaper API (/api/v1/photos/random)", () => {
       const res = await GET(req);
       expect(res.status).toBe(200);
     }
-    // 61st request should be rejected with 429
     const blockedReq = new NextRequest(
       "https://momented.vercel.app/api/v1/photos/random",
       { headers: { "x-forwarded-for": testIp } },
@@ -265,7 +261,6 @@ describe("Public Wallpaper API (/api/v1/photos/random)", () => {
     expect(blockedJson.status).toBe("error");
     expect(blockedJson.message).toContain("Rate limit exceeded");
     expect(blockedJson.retry_after_seconds).toBeGreaterThan(0);
-    // Another IP should still succeed
     const otherIpReq = new NextRequest(
       "https://momented.vercel.app/api/v1/photos/random",
       { headers: { "x-forwarded-for": "203.0.113.99" } },

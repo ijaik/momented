@@ -25,14 +25,10 @@ export interface LoginState {
   error?: string;
 }
 export async function loginAction(
-  prevStateOrFormData: LoginState | FormData,
-  maybeFormData?: FormData,
+  _prevState: LoginState,
+  formData: FormData,
 ): Promise<LoginState> {
-  const formData =
-    maybeFormData instanceof FormData
-      ? maybeFormData
-      : (prevStateOrFormData as FormData);
-  const password = formData?.get("password");
+  const password = formData.get("password");
   if (typeof password !== "string" || !password)
     return { error: "Password is required" };
   const globalLockoutRemaining = await getGlobalLoginLockout();

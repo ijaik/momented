@@ -49,7 +49,7 @@ const CALENDAR_JUNCTION: PhotoJunction = {
 };
 export async function getAllIds(table: IdTable): Promise<string[]> {
   "use cache";
-  cacheTag(`${table}-ids`, table);
+  cacheTag(`${table}-ids`);
   cacheLife("weeks");
   const { data, error } = await supabase.from(table).select("id");
   if (error) {
@@ -99,7 +99,6 @@ export async function getPublicApiPhotosPool(): Promise<ApiPhoto[]> {
   "use cache";
   cacheTag("api-photos", "photos");
   cacheLife("weeks");
-  // shortcut: full cached pool in memory; switch to SQL TABLESAMPLE/random offset RPC above ~1,000 photos
   const { data, error } = await supabase
     .from("photos")
     .select(
@@ -114,13 +113,33 @@ export async function getAllPhotos() {
   cacheLife("weeks");
   const { data, error } = await supabase
     .from("photos")
-    .select(
-      "id, title, description, cloudinary_url, width, height, camera_make, camera_model, taken_at, created_at",
-    )
+    .select(`${PHOTO_CARD_COLUMNS}, created_at`)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false });
   throwIfUnexpectedDbError(error, "getAllPhotos");
   return { data: (data ?? []) as Photo[], error: error?.message ?? null };
+}
+export async function getWalkPhotos(): Promise<Photo[]> {
+  "use cache";
+  cacheTag("photos");
+  cacheLife("weeks");
+  const { data, error } = await supabase
+    .from("photos")
+    .select(
+      "id, title, description, cloudinary_url, width, height, taken_at, created_at",
+    )
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+  throwIfUnexpectedDbError(error, "getWalkPhotos");
+  return (data ?? []) as Photo[];
+}
+export interface HomeFeaturedEntity {
+  id: string;
+  title: string;
+  description: string | null;
+  cover_photo_id?: string | null;
+  cloudinary_url?: string;
+  photoCount: number;
 }
 export interface HomeEditorialData {
   heroPhoto: Photo | null;
@@ -138,27 +157,113 @@ export interface HomeEditorialData {
       height: number;
     }[];
   } | null;
-  featuredCollection: {
+  featuredCollection: HomeFeaturedEntity | null;
+  featuredRule: HomeFeaturedEntity | null;
+  featuredCalendar: (Omit<HomeFeaturedEntity, "id"> & { id: number }) | null;
+}
+async function resolveFeaturedCoverUrl(
+  photoIds: string[],
+  coverPhotoId: string | null,
+  orderByTakenAt: boolean,
+): Promise<string | undefined> {
+  if (photoIds.length === 0) return undefined;
+  const targetId =
+    coverPhotoId && photoIds.includes(coverPhotoId)
+      ? coverPhotoId
+      : orderByTakenAt
+        ? null
+        : photoIds[0];
+  const baseQuery = supabase.from("photos").select("cloudinary_url");
+  const { data } = await (targetId
+    ? baseQuery.eq("id", targetId)
+    : baseQuery
+        .in("id", photoIds)
+        .order("taken_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .limit(1)
+  ).maybeSingle();
+  return data?.cloudinary_url ?? undefined;
+}
+async function getFeaturedCollection(
+  table: "collections" | "rule_collections",
+  junctionTable: "photo_collections" | "photo_rule_collections",
+): Promise<HomeFeaturedEntity | null> {
+  const { data, error } = await supabase
+    .from(table)
+    .select(
+      `id, title, description, cover_photo_id, photos!${junctionTable}(id)`,
+    )
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
+  throwIfUnexpectedDbError(error, `getFeaturedCollection(${table})`);
+  const rows = (data ?? []) as unknown as {
     id: string;
     title: string;
     description: string | null;
-    cover_photo_id?: string | null;
-    photos?: { id: string; cloudinary_url: string }[];
-  } | null;
-  featuredRule: {
-    id: string;
-    title: string;
-    description: string | null;
-    cover_photo_id?: string | null;
-    photos?: { id: string; cloudinary_url: string }[];
-  } | null;
-  featuredCalendar: {
+    cover_photo_id: string | null;
+    photos?: { id: string }[];
+  }[];
+  const picked =
+    rows.find((r) => Array.isArray(r.photos) && r.photos.length > 0) ??
+    rows[0] ??
+    null;
+  if (!picked) return null;
+  const photoIds = (picked.photos ?? []).map((p) => p.id);
+  const cloudinary_url = await resolveFeaturedCoverUrl(
+    photoIds,
+    picked.cover_photo_id,
+    false,
+  );
+  return {
+    id: picked.id,
+    title: picked.title,
+    description: picked.description,
+    cover_photo_id: picked.cover_photo_id,
+    cloudinary_url,
+    photoCount: photoIds.length,
+  };
+}
+async function getFeaturedCalendar(): Promise<
+  HomeEditorialData["featuredCalendar"]
+> {
+  const { data, error } = await supabase
+    .from("calendar_collections")
+    .select(
+      "id, title, description, cover_photo_id, photos!photo_calendar_collections(id)",
+    )
+    .order("id", { ascending: true });
+  throwIfUnexpectedDbError(error, "getFeaturedCalendar");
+  const calendars = (data ?? []) as unknown as {
     id: number;
     title: string;
     description: string | null;
-    cover_photo_id?: string | null;
-    photos?: { id: string; cloudinary_url: string }[];
-  } | null;
+    cover_photo_id: string | null;
+    photos?: { id: string }[];
+  }[];
+  const currentMonthId = new Date().getUTCMonth() + 1;
+  const activeCalendars = calendars.filter(
+    (c) => Array.isArray(c.photos) && c.photos.length > 0,
+  );
+  const picked =
+    activeCalendars.find((c) => c.id === currentMonthId) ??
+    activeCalendars[0] ??
+    calendars[0] ??
+    null;
+  if (!picked) return null;
+  const photoIds = (picked.photos ?? []).map((p) => p.id);
+  const cloudinary_url = await resolveFeaturedCoverUrl(
+    photoIds,
+    picked.cover_photo_id,
+    true,
+  );
+  return {
+    id: picked.id,
+    title: picked.title,
+    description: picked.description,
+    cover_photo_id: picked.cover_photo_id,
+    cloudinary_url,
+    photoCount: photoIds.length,
+  };
 }
 export async function getHomeEditorialData(): Promise<HomeEditorialData> {
   "use cache";
@@ -168,23 +273,21 @@ export async function getHomeEditorialData(): Promise<HomeEditorialData> {
     photosRes,
     countRes,
     seriesRes,
-    collectionsRes,
-    rulesRes,
-    calendarRes,
+    featuredCollection,
+    featuredRule,
+    featuredCalendar,
   ] = await Promise.all([
     supabase
       .from("photos")
-      .select(
-        "id, title, description, cloudinary_url, width, height, camera_make, camera_model, focal_length, aperture, shutter_speed, iso, taken_at, created_at",
-      )
+      .select(`${PHOTO_CARD_COLUMNS}, focal_length, aperture, created_at`)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(13),
     supabase.from("photos").select("id", { count: "exact", head: true }),
     getSeriesList(1),
-    getCuratedCollections(),
-    getRuleCollectionsList(),
-    getCalendarCollectionsList(),
+    getFeaturedCollection("collections", "photo_collections"),
+    getFeaturedCollection("rule_collections", "photo_rule_collections"),
+    getFeaturedCalendar(),
   ]);
   throwIfUnexpectedDbError(photosRes.error, "getHomeEditorialData(photos)");
   throwIfUnexpectedDbError(countRes.error, "getHomeEditorialData(count)");
@@ -201,26 +304,6 @@ export async function getHomeEditorialData(): Promise<HomeEditorialData> {
         photos: extractSortedSeriesPhotos(rawLatestSeries.series_photos),
       }
     : null;
-  const collections = collectionsRes.data ?? [];
-  const featuredCollection =
-    collections.find((c) => Array.isArray(c.photos) && c.photos.length > 0) ??
-    collections[0] ??
-    null;
-  const rules = rulesRes.data ?? [];
-  const featuredRule =
-    rules.find((r) => Array.isArray(r.photos) && r.photos.length > 0) ??
-    rules[0] ??
-    null;
-  const calendars = calendarRes.data ?? [];
-  const currentMonthId = new Date().getUTCMonth() + 1;
-  const activeCalendars = calendars.filter(
-    (c) => Array.isArray(c.photos) && c.photos.length > 0,
-  );
-  const featuredCalendar =
-    activeCalendars.find((c) => c.id === currentMonthId) ??
-    activeCalendars[0] ??
-    calendars[0] ??
-    null;
   return {
     heroPhoto,
     recentPhotos,
@@ -231,24 +314,40 @@ export async function getHomeEditorialData(): Promise<HomeEditorialData> {
     featuredCalendar,
   };
 }
+export async function getPhotoStats(
+  id: string,
+): Promise<{ downloads: number; shares: number }> {
+  "use cache";
+  cacheTag(`photo-stats-${id}`);
+  cacheLife("weeks");
+  const { data, error } = await supabase
+    .from("photos")
+    .select("downloads, shares")
+    .eq("id", id)
+    .maybeSingle();
+  throwIfUnexpectedDbError(error, `getPhotoStats(${id})`);
+  return {
+    downloads: data?.downloads ?? 0,
+    shares: data?.shares ?? 0,
+  };
+}
 export async function getPhotoById(id: string) {
   "use cache";
-  cacheTag(
-    `photo-${id}`,
-    "photos",
-    "series",
-    "collections",
-    "rules",
-    "calendar",
-  );
   cacheLife("weeks");
   const { data, error } = await supabase
     .from("photos")
     .select(
-      "id, title, description, cloudinary_url, cloudinary_public_id, width, height, camera_make, camera_model, focal_length, aperture, shutter_speed, iso, artist, taken_at, created_at, downloads, shares, collections!photo_collections(id, title), rules:rule_collections!photo_rule_collections(id, title), calendars:calendar_collections!photo_calendar_collections(id, title), series:series!series_photos(id, title)",
+      "id, title, description, cloudinary_url, cloudinary_public_id, width, height, camera_make, camera_model, focal_length, aperture, shutter_speed, iso, artist, taken_at, created_at, collections!photo_collections(id, title), rules:rule_collections!photo_rule_collections(id, title), calendars:calendar_collections!photo_calendar_collections(id, title), series:series!series_photos(id, title)",
     )
     .eq("id", id)
     .single();
+  const relatedTags = [
+    ...(data?.collections?.map((c) => `collection-${c.id}`) ?? []),
+    ...(data?.rules?.map((r) => `rule-${r.id}`) ?? []),
+    ...(data?.calendars?.map((c) => `calendar-${c.id}`) ?? []),
+    ...(data?.series?.map((s) => `series-${s.id}`) ?? []),
+  ];
+  cacheTag(`photo-${id}`, ...relatedTags);
   throwIfUnexpectedDbError(error, `getPhotoById(${id})`);
   return { data: data ?? null, error: error?.message ?? null };
 }
@@ -359,8 +458,6 @@ export async function getRelatedPhotos({
   monthIndex?: number | null;
 }): Promise<Photo[]> {
   "use cache";
-  cacheTag("photos", "collections", "rules", "series", "calendar");
-  cacheLife("weeks");
   const validMonth =
     monthIndex !== null &&
     monthIndex !== undefined &&
@@ -368,11 +465,25 @@ export async function getRelatedPhotos({
     monthIndex <= 12
       ? monthIndex
       : null;
+  const tags: string[] = ["photos"];
+  if (collectionId) tags.push(`collection-${collectionId}`);
+  if (ruleId) tags.push(`rule-${ruleId}`);
+  if (seriesId) tags.push(`series-${seriesId}`);
+  if (validMonth) tags.push(`calendar-${validMonth}`);
+  cacheTag(...tags);
+  cacheLife("weeks");
   const [colRes, seriesRes, ruleRes, calRes] = await Promise.all([
     collectionId
       ? getPhotosForCollection(collectionId, 4)
       : Promise.resolve(null),
-    seriesId ? getSeriesById(seriesId) : Promise.resolve(null),
+    seriesId
+      ? supabase
+          .from("series_photos")
+          .select(`position, photos(${PHOTO_CARD_COLUMNS})`)
+          .eq("series_id", seriesId)
+          .order("position", { ascending: true })
+          .limit(4)
+      : Promise.resolve(null),
     ruleId ? getPhotosForRule(ruleId, 4) : Promise.resolve(null),
     validMonth
       ? getPhotosForCalendarMonth(validMonth, 4)
@@ -391,7 +502,7 @@ export async function getRelatedPhotos({
   const pools: Photo[][] = [
     colRes?.data ?? [],
     extractSortedSeriesPhotos(
-      seriesRes?.data?.series_photos as unknown as
+      seriesRes?.data as unknown as
         | { position: number; photos: Photo | null }[]
         | undefined,
     ),
@@ -483,7 +594,7 @@ export function getRuleCollectionsList() {
 }
 export async function getCalendarCollectionsList() {
   "use cache";
-  cacheTag("collections", "calendar", "photos");
+  cacheTag("calendar", "photos");
   cacheLife("weeks");
   const { data, error } = await supabase
     .from("calendar_collections")
@@ -507,7 +618,7 @@ export async function getSeriesList(limit?: number) {
   let query = supabase
     .from("series")
     .select(
-      "id, title, description, cover_photo_id, created_at, series_photos(position, photos(id, title, description, cloudinary_url, width, height, created_at))",
+      "id, title, description, cover_photo_id, created_at, series_photos(position, photos(id, title, cloudinary_url, width, height, created_at))",
     )
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
@@ -524,7 +635,7 @@ export async function getSeriesById(id: string) {
   const { data, error } = await supabase
     .from("series")
     .select(
-      "id, title, description, cover_photo_id, created_at, series_photos(position, photos(id, title, description, cloudinary_url, cloudinary_public_id, width, height, camera_make, camera_model, focal_length, aperture, shutter_speed, iso, artist, taken_at, created_at, downloads, shares))",
+      "id, title, description, cover_photo_id, created_at, series_photos(position, photos(id, title, description, cloudinary_url, cloudinary_public_id, width, height, camera_make, camera_model, focal_length, aperture, shutter_speed, iso, artist, taken_at, created_at))",
     )
     .eq("id", id)
     .order("position", { referencedTable: "series_photos", ascending: true })

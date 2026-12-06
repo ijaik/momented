@@ -41,7 +41,7 @@ export default function SeriesSlideList({
                 key={`ordered-${pId}`}
                 className={`relative flex flex-col rounded-xl border p-2 transition-all duration-150 ${
                   isCover
-                    ? "border-signal/70 bg-surface shadow-xs"
+                    ? "border-solid/70 bg-surface shadow-xs"
                     : "border-line bg-surface"
                 }`}
               >
@@ -57,7 +57,7 @@ export default function SeriesSlideList({
                     Slide {idx + 1}
                   </span>
                   {isCover && (
-                    <span className="absolute bottom-1 right-1 rounded-sm bg-signal px-1.5 py-0.5 text-[9px] font-medium text-paper">
+                    <span className="absolute bottom-1 right-1 rounded-sm bg-solid px-1.5 py-0.5 text-[9px] font-medium text-on-solid">
                       Cover
                     </span>
                   )}
@@ -94,7 +94,7 @@ export default function SeriesSlideList({
                       aria-label="Set as cover"
                       className={`rounded px-1.5 py-0.5 text-[10px] font-medium transition-colors ${
                         isCover
-                          ? "bg-signal text-paper"
+                          ? "bg-solid text-on-solid"
                           : "text-muted hover:bg-soft hover:text-ink"
                       }`}
                     >

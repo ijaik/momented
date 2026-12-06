@@ -14,7 +14,7 @@ export const SESSION_COOKIE_OPTIONS = {
   secure: process.env.NODE_ENV === "production",
   sameSite: "strict" as const,
 };
-export const SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+export const SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const TOKEN_ISSUER = "momented";
 const TOKEN_AUDIENCE = "momented-admin";
 const MIN_SESSION_SECRET_LENGTH = 32;
@@ -28,9 +28,6 @@ function getSessionSecret(): Uint8Array {
     );
   return new TextEncoder().encode(secret);
 }
-/**
- * Creates a database-backed session in Supabase and returns a signed JWT containing the session ID.
- */
 export async function createAdminSession(options?: {
   ip?: string;
   userAgent?: string;
@@ -66,9 +63,6 @@ export async function createAdminSession(options?: {
     .setExpirationTime("7d")
     .sign(getSessionSecret());
 }
-/**
- * Parses and verifies the JWT cryptographic signature, returning the embedded sessionId if valid.
- */
 export async function parseAdminToken(
   token: string | undefined,
 ): Promise<{ sessionId: string } | null> {
@@ -89,10 +83,6 @@ export async function parseAdminToken(
     return null;
   }
 }
-/**
- * Authoritative session verification: checks cryptographic signature AND active existence in Supabase.
- * Defends against leaked ADMIN_SESSION_SECRET (attacker cannot forge an active DB session ID).
- */
 export async function isValidAdminToken(
   token: string | undefined,
 ): Promise<boolean> {
@@ -113,9 +103,6 @@ export async function isValidAdminToken(
     return false;
   }
 }
-/**
- * Revokes a single session by deleting its record from Supabase.
- */
 export async function invalidateAdminSession(sessionId: string): Promise<void> {
   try {
     const db = getAdminDb();
@@ -124,9 +111,6 @@ export async function invalidateAdminSession(sessionId: string): Promise<void> {
     console.error("[Auth] Error invalidating admin session:", err);
   }
 }
-/**
- * Revokes all active admin sessions across all devices (Global Logout).
- */
 export async function invalidateAllAdminSessions(): Promise<void> {
   try {
     const db = getAdminDb();
@@ -135,16 +119,9 @@ export async function invalidateAllAdminSessions(): Promise<void> {
     console.error("[Auth] Error invalidating all admin sessions:", err);
   }
 }
-/**
- * Authoritative session verification for Server Components and Server Actions.
- * Wrapped in React cache() to deduplicate multiple calls within a single request.
- */
 export const verifyAdminSession = cache(async (): Promise<boolean> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
-  if (!token || !(await isValidAdminToken(token))) {
-    cookieStore.delete(SESSION_COOKIE_OPTIONS);
-    redirect("/admin/login");
-  }
+  if (!token || !(await isValidAdminToken(token))) redirect("/admin/login");
   return true;
 });

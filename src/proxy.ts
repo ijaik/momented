@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import {
-  parseAdminToken,
+  isValidAdminToken,
   SESSION_COOKIE,
   SESSION_COOKIE_OPTIONS,
 } from "@/lib/auth/auth";
@@ -11,8 +11,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(cleanUrl);
   }
   const token = request.cookies.get(SESSION_COOKIE)?.value;
-  const parsed = await parseAdminToken(token);
-  const isValid = Boolean(parsed?.sessionId);
+  const isValid = token ? await isValidAdminToken(token) : false;
   if (path === "/admin/login") {
     if (isValid) return NextResponse.redirect(new URL("/admin", request.url));
     const response = NextResponse.next();

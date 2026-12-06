@@ -1,6 +1,6 @@
 "use client";
 import * as THREE from "three";
-import { buildCloudinaryUrl } from "@/lib/cloudinary/cloudinaryUtils";
+import { getOptimizedImageUrl } from "@/lib/cloudinary/cloudinaryUtils";
 import { formatDisplayDate } from "@/lib/utils/dateUtils";
 import type { Photo } from "@/types";
 import {
@@ -290,9 +290,14 @@ export function createWalkSceneController(
   loader.crossOrigin = "anonymous";
   const texAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const maxWalkS = getMaxWalkS(photos.length);
-  let mode: WalkMode = { kind: "intro", startTime: performance.now() };
-  let sCoord = minS;
-  let targetS = minS;
+  const reduceMotionMql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const shouldReduceMotion = () => reduceMotionMql.matches;
+  const introOffsetS = minS + 0.6;
+  let mode: WalkMode = shouldReduceMotion()
+    ? { kind: "walk" }
+    : { kind: "intro", startTime: performance.now() };
+  let sCoord = shouldReduceMotion() ? introOffsetS : minS;
+  let targetS = sCoord;
   let pose: CameraPose = getWalkPoseForS(sCoord, isNarrowViewport);
   let glideStart: {
     startTime: number;
@@ -462,11 +467,10 @@ export function createWalkSceneController(
       frame.scale.set(w + 0.07, h + 0.07, 0.05);
       frame.position.set(0, PY, 0.045);
       group.add(frame);
-      const optimizedUrl = buildCloudinaryUrl(photo.cloudinary_url, [
-        "f_auto",
-        "q_auto",
-        isNarrowViewport ? "w_800" : "w_1200",
-      ]);
+      const optimizedUrl = getOptimizedImageUrl(
+        photo.cloudinary_url,
+        isNarrowViewport ? 828 : 1200,
+      );
       const printMat = track(
         new THREE.MeshBasicMaterial({
           color: getThemeColors(isDark).placeholderColor,

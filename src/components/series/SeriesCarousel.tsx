@@ -10,9 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import DownloadButton from "@/components/photos/DownloadButton";
-import ShareButton from "@/components/photos/ShareButton";
-import WallpaperPreviewButton from "@/components/photos/WallpaperPreviewButton";
+import PhotoMediaActions from "@/components/photos/PhotoMediaActions";
 import { siteConfig } from "@/config/site";
 import { formatDownloadFilename } from "@/lib/cloudinary/cloudinaryUtils";
 import {
@@ -116,44 +114,6 @@ function SlideIndicatorBar({
     </div>
   );
 }
-function FrameMediaActions({
-  photo,
-  seriesTitle,
-  activeIndex,
-  fileName,
-  className,
-}: {
-  photo: SeriesSlidePhoto;
-  seriesTitle: string;
-  activeIndex: number;
-  fileName: string;
-  className?: string;
-}) {
-  return (
-    <>
-      <WallpaperPreviewButton
-        photo={photo}
-        fileName={fileName}
-        className={className}
-        variant="compact"
-      />
-      <DownloadButton
-        photoId={photo.id}
-        cloudinaryUrl={photo.cloudinary_url}
-        fileName={fileName}
-        className={className}
-        variant="compact"
-      />
-      <ShareButton
-        title={`${seriesTitle} — Frame ${activeIndex + 1}`}
-        photoId={photo.id}
-        imageUrl={photo.cloudinary_url}
-        className={className}
-        variant="compact"
-      />
-    </>
-  );
-}
 function CarouselSlidesTrack({
   photos,
   activeIndex,
@@ -189,7 +149,7 @@ function CarouselSlidesTrack({
                 preload={isFirstPreload}
                 loading={!isFirstPreload && isNearActive ? "eager" : undefined}
                 fetchPriority={
-                  isFirstPreload || (!preloadFirstOnly && isActive)
+                  !preloadFirstOnly && isActive
                     ? "high"
                     : !isNearActive
                       ? "low"
@@ -502,10 +462,9 @@ export default function SeriesCarousel({
             <Info size={14} aria-hidden="true" />
             <span>{showExifDrawer ? "Hide details" : "Frame details"}</span>
           </button>
-          <FrameMediaActions
+          <PhotoMediaActions
             photo={currentPhoto}
-            seriesTitle={seriesTitle}
-            activeIndex={activeIndex}
+            shareTitle={`${seriesTitle} — Frame ${activeIndex + 1}`}
             fileName={slideDownloadFileName}
             className={TOOLBAR_ACTION_CLASS}
           />
@@ -543,10 +502,9 @@ export default function SeriesCarousel({
           title={seriesTitle}
           subtitle={<p className="text-xs font-mono text-muted">{createdAt}</p>}
           actions={
-            <FrameMediaActions
+            <PhotoMediaActions
               photo={currentPhoto}
-              seriesTitle={seriesTitle}
-              activeIndex={activeIndex}
+              shareTitle={`${seriesTitle} — Frame ${activeIndex + 1}`}
               fileName={slideDownloadFileName}
             />
           }
