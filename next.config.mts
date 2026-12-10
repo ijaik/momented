@@ -1,6 +1,5 @@
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
+import { withRedact } from "@tanstack/redact/next";
+export default withRedact({
   devIndicators: false,
   poweredByHeader: false,
   cacheComponents: true,
@@ -85,5 +84,4 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-};
-export default nextConfig;
+});
