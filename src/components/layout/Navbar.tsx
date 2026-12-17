@@ -12,79 +12,103 @@ const links = [
   { name: "Series", href: "/series" },
   { name: "About", href: "/about" },
   { name: "Developers", href: "/developers" },
-];
-const isActivePath = (pathname: string, href: string) =>
-  href === "/"
-    ? pathname === "/"
-    : pathname === href || pathname.startsWith(`${href}/`);
+] as const;
+const MOBILE_QUERY = "(max-width: 767px)";
+const SCROLL_THRESHOLD = 25;
 type HeaderVisualState =
   | "menu-open"
   | "scrolled"
   | "hero-transparent"
   | "default-transparent";
+function isActivePath(pathname: string, href: string) {
+  return href === "/"
+    ? pathname === "/"
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
+function getHeaderVisualState(
+  isOpen: boolean,
+  isScrolled: boolean,
+  pathname: string,
+): HeaderVisualState {
+  if (isOpen) return "menu-open";
+  if (isScrolled) return "scrolled";
+  if (pathname === "/") return "hero-transparent";
+  return "default-transparent";
+}
+function getHeaderClasses(state: HeaderVisualState) {
+  switch (state) {
+    case "menu-open":
+      return "border-b border-line bg-paper shadow-xs";
+    case "scrolled":
+      return "border-b border-line/70 bg-paper/90 backdrop-blur-md shadow-[0_1px_0_0_var(--color-line)]";
+    case "hero-transparent":
+      return "bg-linear-to-b from-black/60 via-black/20 to-transparent";
+    default:
+      return "bg-transparent";
+  }
+}
 export default function Navbar() {
   const pathname = usePathname();
   const [openedAt, setOpenedAt] = useState<string | null>(null);
-  const isOpen = openedAt === pathname;
   const [isScrolled, setIsScrolled] = useState(false);
+  const isOpen = openedAt === pathname;
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const headerState: HeaderVisualState = isOpen
-    ? "menu-open"
-    : isScrolled
-      ? "scrolled"
-      : pathname === "/"
-        ? "hero-transparent"
-        : "default-transparent";
+  const headerState = getHeaderVisualState(isOpen, isScrolled, pathname);
   const isHeroTransparent = headerState === "hero-transparent";
   useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 25);
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > SCROLL_THRESHOLD);
+    };
     handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, {
+      passive: true,
+    });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
   }, []);
   useEffect(() => {
-    const mql = window.matchMedia("(min-width: 768px)");
+    const mediaQuery = window.matchMedia(MOBILE_QUERY);
+    const menu = menuRef.current;
+    if (!menu) return;
     const syncInert = () => {
-      if (menuRef.current) menuRef.current.inert = !isOpen && !mql.matches;
+      menu.inert = mediaQuery.matches && !isOpen;
+    };
+    const handleBreakpointChange = (event: MediaQueryListEvent) => {
+      if (!event.matches) setOpenedAt(null);
+      menu.inert = event.matches && !isOpen;
     };
     syncInert();
-    const onBreakpointChange = (e: MediaQueryListEvent) => {
-      if (e.matches) setOpenedAt(null);
-      syncInert();
-    };
-    mql.addEventListener("change", onBreakpointChange);
-    if (!isOpen)
-      return () => mql.removeEventListener("change", onBreakpointChange);
-    const closeOnEscape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpenedAt(null);
-        menuButtonRef.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", closeOnEscape);
+    mediaQuery.addEventListener("change", handleBreakpointChange);
     return () => {
-      mql.removeEventListener("change", onBreakpointChange);
-      document.removeEventListener("keydown", closeOnEscape);
+      mediaQuery.removeEventListener("change", handleBreakpointChange);
     };
   }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpenedAt(null);
+      menuButtonRef.current?.focus();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+  const toggleMenu = () => {
+    setOpenedAt((previous) => (previous === pathname ? null : pathname));
+  };
+  const closeMenu = () => {
+    setOpenedAt(null);
+  };
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none ${
-        headerState === "menu-open"
-          ? "border-b border-line bg-paper shadow-xs"
-          : headerState === "scrolled"
-            ? "border-b border-line/70 bg-paper/90 backdrop-blur-md shadow-[0_1px_0_0_var(--color-line)]"
-            : headerState === "hero-transparent"
-              ? "bg-linear-to-b from-black/60 via-black/20 to-transparent"
-              : "bg-transparent"
-      }`}
+      className={`fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none ${getHeaderClasses(headerState)}`}
     >
       <div className="mx-auto flex h-16 max-w-360 items-center justify-between px-5 sm:px-8 lg:px-12">
-        <BrandLogo
-          isHeroTransparent={isHeroTransparent}
-          onClick={() => setOpenedAt(null)}
-        />
+        <BrandLogo isHeroTransparent={isHeroTransparent} onClick={closeMenu} />
         <nav aria-label="Main" className="flex items-center">
           <button
             ref={menuButtonRef}
@@ -94,9 +118,7 @@ export default function Navbar() {
                 ? "text-white hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/50"
                 : "text-ink hover:bg-soft"
             }`}
-            onClick={() =>
-              setOpenedAt((prev) => (prev === pathname ? null : pathname))
-            }
+            onClick={toggleMenu}
             aria-expanded={isOpen}
             aria-controls="site-menu"
             aria-label={
@@ -135,16 +157,18 @@ export default function Navbar() {
             }`}
           >
             <ul className="flex flex-col md:flex-row md:items-center md:gap-7">
-              {links.map(({ name, href }, i) => {
+              {links.map(({ name, href }, index) => {
                 const active = isActivePath(pathname, href);
                 return (
                   <li key={href}>
                     <Link
                       href={href}
                       aria-current={active ? "page" : undefined}
-                      onClick={() => setOpenedAt(null)}
+                      onClick={closeMenu}
                       style={
-                        isOpen ? { transitionDelay: `${i * 40}ms` } : undefined
+                        isOpen
+                          ? { transitionDelay: `${index * 40}ms` }
+                          : undefined
                       }
                       className={`group relative flex cursor-pointer items-center justify-between py-4 text-base font-medium transition-colors duration-200 motion-reduce:delay-0 motion-reduce:transition-none max-md:border-b max-md:border-line/50 md:inline-flex md:py-1 md:text-[0.6875rem] md:uppercase md:tracking-widest md:duration-150 ${
                         isHeroTransparent
@@ -161,7 +185,11 @@ export default function Navbar() {
                         aria-hidden="true"
                         className={`hidden md:block absolute -bottom-1 left-0 h-px rounded-full transition-all duration-200 motion-reduce:transition-none ${
                           isHeroTransparent ? "bg-white/90" : "bg-ink"
-                        } ${active ? "w-full opacity-100" : "w-0 opacity-0 group-hover:w-full group-hover:opacity-40"}`}
+                        } ${
+                          active
+                            ? "w-full opacity-100"
+                            : "w-0 opacity-0 group-hover:w-full group-hover:opacity-40"
+                        }`}
                       />
                       {active ? (
                         <span
