@@ -48,7 +48,8 @@ function getHeaderClasses(state: HeaderVisualState) {
   }
 }
 export default function Navbar() {
-  const pathname = usePathname();
+  const rawPathname = usePathname();
+  const pathname = rawPathname === "/index" ? "/" : rawPathname;
   const [openedAt, setOpenedAt] = useState<string | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
   const isOpen = openedAt === pathname;
