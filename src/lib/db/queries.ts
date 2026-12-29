@@ -331,6 +331,28 @@ export async function getPhotoStats(
     shares: data?.shares ?? 0,
   };
 }
+export async function getPhotosStats(
+  ids: string[],
+): Promise<Record<string, { downloads: number; shares: number }>> {
+  "use cache";
+  if (ids.length === 0) return {};
+  const uniqueIds = [...new Set(ids)].sort();
+  cacheTag(...uniqueIds.map((id) => `photo-stats-${id}`));
+  cacheLife("weeks");
+  const { data, error } = await supabase
+    .from("photos")
+    .select("id, downloads, shares")
+    .in("id", uniqueIds);
+  throwIfUnexpectedDbError(error, "getPhotosStats");
+  const stats: Record<string, { downloads: number; shares: number }> = {};
+  for (const row of data ?? []) {
+    stats[row.id] = {
+      downloads: row.downloads ?? 0,
+      shares: row.shares ?? 0,
+    };
+  }
+  return stats;
+}
 export async function getPhotoById(id: string) {
   "use cache";
   cacheLife("weeks");

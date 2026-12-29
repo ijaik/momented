@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import ExifSpecGrid from "@/components/photos/ExifSpecGrid";
+import ExifSpecGrid, { hasPhotoExif } from "@/components/photos/ExifSpecGrid";
 import JsonLd from "@/components/seo/JsonLd";
 import SeriesCarousel from "@/components/series/SeriesCarousel";
 import CoverCard from "@/components/ui/CoverCard";
@@ -9,7 +9,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import PageHeader from "@/components/ui/PageHeader";
 import Skeleton from "@/components/ui/Skeleton";
 import { siteConfig } from "@/config/site";
-import { getAllIds, getSeriesById } from "@/lib/db/queries";
+import { getAllIds, getPhotosStats, getSeriesById } from "@/lib/db/queries";
 import { breadcrumbJsonLd, seriesPageJsonLd } from "@/lib/seo/jsonLd";
 import { buildNotFoundMetadata, buildPageMetadata } from "@/lib/seo/metadata";
 import { formatDisplayDate } from "@/lib/utils/dateUtils";
@@ -60,12 +60,16 @@ async function SeriesDetailContent({
   if (!series) notFound();
   const rawPhotos =
     (series.series_photos as unknown as RawSeriesPhotoJoin[]) || [];
-  const sortedPhotos: SeriesSlidePhoto[] = extractSortedSeriesPhotos(
-    rawPhotos,
-  ).map((photo, position) => ({
-    ...photo,
-    position,
-  }));
+  const basePhotos = extractSortedSeriesPhotos(rawPhotos);
+  const statsMap = await getPhotosStats(basePhotos.map((photo) => photo.id));
+  const sortedPhotos: SeriesSlidePhoto[] = basePhotos.map(
+    (photo, position) => ({
+      ...photo,
+      position,
+      downloads: statsMap[photo.id]?.downloads ?? 0,
+      shares: statsMap[photo.id]?.shares ?? 0,
+    }),
+  );
   const url = `${siteConfig.url}/series/${id}`;
   const displayDate = formatDisplayDate(series.created_at);
   return (
@@ -79,13 +83,6 @@ async function SeriesDetailContent({
           ]),
         ]}
       />
-      <PageHeader
-        badge="Series"
-        backLink={{ href: "/series", label: "All Series" }}
-        title={series.title}
-        description={series.description}
-        meta={`${sortedPhotos.length} ${sortedPhotos.length === 1 ? "photograph" : "photographs"} • ${displayDate}`}
-      />
       {sortedPhotos.length > 0 ? (
         <>
           <SeriesCarousel
@@ -94,7 +91,19 @@ async function SeriesDetailContent({
             photos={sortedPhotos}
             createdAt={displayDate}
             detailSlots={sortedPhotos.map((photo) => (
-              <ExifSpecGrid key={photo.id} photo={photo} compact />
+              <section key={photo.id} aria-label="Photograph exposure details">
+                <div className="mb-3 flex items-center justify-between">
+                  <h2 className="editorial-label text-muted font-medium">
+                    Details
+                  </h2>
+                  {hasPhotoExif(photo) && (
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-muted font-medium">
+                      EXIF recorded
+                    </span>
+                  )}
+                </div>
+                <ExifSpecGrid photo={photo} />
+              </section>
             ))}
           />
           <div className="cv-section mt-16 border-t border-line/70 pt-12">
@@ -127,7 +136,16 @@ async function SeriesDetailContent({
           </div>
         </>
       ) : (
-        <EmptyState description="No photographs added to this series yet." />
+        <>
+          <PageHeader
+            badge="Series"
+            backLink={{ href: "/series", label: "All Series" }}
+            title={series.title}
+            description={series.description}
+            meta={`0 photographs • ${displayDate}`}
+          />
+          <EmptyState description="No photographs added to this series yet." />
+        </>
       )}
     </>
   );

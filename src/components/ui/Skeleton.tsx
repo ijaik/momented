@@ -90,25 +90,7 @@ export function PhotoDetailSkeleton() {
   );
 }
 export function SeriesDetailSkeleton() {
-  return (
-    <div className="animate-pulse" aria-busy="true">
-      <SkeletonHeader />
-      <div className="mx-auto max-w-4xl">
-        <div
-          className="w-full rounded-xs bg-soft/60 max-h-[min(48svh,380px)] sm:max-h-[min(76vh,680px)]"
-          style={{ aspectRatio: "16 / 10" }}
-        />
-        <div className="mt-5 flex items-center justify-between">
-          <div className="h-3 w-28 rounded-xs bg-soft" />
-          <div className="flex items-center gap-1.5">
-            <div className="h-1 w-6 rounded-full bg-soft" />
-            <div className="h-1 w-1.5 rounded-full bg-soft" />
-            <div className="h-1 w-1.5 rounded-full bg-soft" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+  return <PhotoDetailSkeleton />;
 }
 export function CollectionDetailSkeleton() {
   return (
