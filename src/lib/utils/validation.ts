@@ -12,6 +12,16 @@ export const MAX_DIMENSION = 30_000;
 export function isValidUUID(id: unknown): boolean {
   return typeof id === "string" && UUID_PATTERN.test(id.trim());
 }
+export function isCloudinaryPublicIdInFolder(
+  publicId: unknown,
+  folder: string,
+): publicId is string {
+  return (
+    typeof publicId === "string" &&
+    CLOUDINARY_PUBLIC_ID_PATTERN.test(publicId) &&
+    publicId.startsWith(`${folder}/`)
+  );
+}
 export function assertValidUUID(
   id: unknown,
   label = "ID",
@@ -67,13 +77,19 @@ export function parseEntityFormData(
     photoIds,
   };
 }
-export function parsePhotoEditInput(
-  id: string,
-  title: string,
-  description: string,
-  collectionIds: string[],
-  ruleIds: string[],
-): {
+export function parsePhotoEditInput({
+  id,
+  title,
+  description,
+  collectionIds,
+  ruleIds,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  collectionIds: string[];
+  ruleIds: string[];
+}): {
   title: string;
   description: string;
   collectionIds: string[];

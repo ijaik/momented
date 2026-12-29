@@ -20,6 +20,10 @@ const CACHE_HEADERS = {
   "Vercel-CDN-Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
   Vary: "Accept",
 };
+function parseBoolParam(params: URLSearchParams, key: string): boolean {
+  const value = params.get(key);
+  return value === "true" || value === "1";
+}
 function buildPhotoPayload(
   photo: ApiPhoto,
   baseUrl: string,
@@ -124,15 +128,9 @@ export async function GET(request: NextRequest) {
   }
   const { searchParams } = request.nextUrl;
   const orientation = searchParams.get("orientation")?.toLowerCase();
-  const shouldRedirect =
-    searchParams.get("redirect") === "true" ||
-    searchParams.get("redirect") === "1";
-  const shouldDownload =
-    searchParams.get("download") === "true" ||
-    searchParams.get("download") === "1";
-  const wantsRaw =
-    searchParams.get("raw") === "true" || searchParams.get("raw") === "1";
-  // Resilient Fallback: If database is down or archive is empty, serve edge-cached fallback photo
+  const shouldRedirect = parseBoolParam(searchParams, "redirect");
+  const shouldDownload = parseBoolParam(searchParams, "download");
+  const wantsRaw = parseBoolParam(searchParams, "raw");
   if (!photos || photos.length === 0) {
     const fallback = getStaticFallbackPhoto(orientation);
     const fallbackAssetUrl = `${baseUrl}/fallback-photos/${fallback.fallback_filename}`;
@@ -161,7 +159,6 @@ export async function GET(request: NextRequest) {
   }
   if (pool.length === 0) pool = photos;
   const photo = pool[Math.floor(Math.random() * pool.length)];
-  // Allowed Cloudinary Strict Transformations (Fast ~200-400KB WebP/AVIF delivery)
   const wallpaperUrl = getOptimizedImageUrl(photo.cloudinary_url, 1920);
   const thumbnailUrl = getOptimizedImageUrl(photo.cloudinary_url, 640);
   const edgeFallbackFilename =
@@ -169,7 +166,6 @@ export async function GET(request: NextRequest) {
       ? "fallback-portrait.jpg"
       : "fallback-landscape.jpg";
   const edgeFallbackUrl = `${baseUrl}/fallback-photos/${edgeFallbackFilename}`;
-  // Case 1: Direct Image Stream Redirect (optimized for speed; use ?raw=true for uncompressed original)
   if (shouldRedirect) {
     const targetUrl = wantsRaw ? photo.cloudinary_url : wallpaperUrl;
     return NextResponse.redirect(targetUrl, {
@@ -177,7 +173,6 @@ export async function GET(request: NextRequest) {
       headers: responseHeaders,
     });
   }
-  // Case 2: Attachment Download Redirect (signed with API secret to satisfy strict transformations)
   if (shouldDownload) {
     let downloadUrl = wallpaperUrl;
     if (photo.cloudinary_public_id && process.env.CLOUDINARY_API_SECRET) {
@@ -198,7 +193,6 @@ export async function GET(request: NextRequest) {
       headers: responseHeaders,
     });
   }
-  // Case 3: Standard Public JSON Payload
   const payload = buildPhotoPayload(photo, baseUrl, {
     wallpaperUrl,
     thumbnailUrl,

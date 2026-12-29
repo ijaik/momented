@@ -32,11 +32,16 @@ interface SeriesCarouselProps {
   createdAt: string;
   detailSlots: ReactNode[];
 }
+const DEFAULT_CONTAINER_WIDTH = 600;
+const DRAG_LOCK_THRESHOLD_PX = 8;
+const SWIPE_DISTANCE_PX = 40;
+const FLICK_DISTANCE_PX = 20;
+const FLICK_VELOCITY_PX_PER_MS = 0.25;
 const TOOLBAR_ACTION_CLASS =
   "inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-medium uppercase tracking-wider text-ink transition-all hover:bg-soft active:scale-98 disabled:opacity-60 cursor-pointer";
 function rubberband(
   overshoot: number,
-  dimension = 600,
+  dimension = DEFAULT_CONTAINER_WIDTH,
   constant = 0.55,
 ): number {
   return (
@@ -62,10 +67,16 @@ export function calculateNextSlideIndex(
 ): number {
   const velocity = Math.abs(deltaX) / Math.max(1, elapsed);
   if (deltaX < 0 && currentIndex < totalSlides - 1) {
-    if (deltaX < -40 || (deltaX < -20 && velocity > 0.25))
+    if (
+      deltaX < -SWIPE_DISTANCE_PX ||
+      (deltaX < -FLICK_DISTANCE_PX && velocity > FLICK_VELOCITY_PX_PER_MS)
+    )
       return currentIndex + 1;
   } else if (deltaX > 0 && currentIndex > 0) {
-    if (deltaX > 40 || (deltaX > 20 && velocity > 0.25))
+    if (
+      deltaX > SWIPE_DISTANCE_PX ||
+      (deltaX > FLICK_DISTANCE_PX && velocity > FLICK_VELOCITY_PX_PER_MS)
+    )
       return currentIndex - 1;
   }
   return currentIndex;
@@ -196,7 +207,7 @@ export default function SeriesCarousel({
   const { isMaximized, toggleMaximize, exitMaximize } = useFullscreenMaximize();
   const [showExifDrawer, setShowExifDrawer] = useState(false);
   const totalSlides = photos.length;
-  const dragContainerWidthRef = useRef(600);
+  const dragContainerWidthRef = useRef(DEFAULT_CONTAINER_WIDTH);
   const containerRef = useRef<HTMLDivElement>(null);
   const maxContainerRef = useRef<HTMLDivElement>(null);
   const maximizeButtonRef = useRef<HTMLButtonElement>(null);
@@ -243,7 +254,9 @@ export default function SeriesCarousel({
   useEffect(() => {
     const updateWidth = () => {
       const el = isMaximized ? maxContainerRef.current : containerRef.current;
-      if (el) dragContainerWidthRef.current = el.clientWidth || 600;
+      if (el)
+        dragContainerWidthRef.current =
+          el.clientWidth || DEFAULT_CONTAINER_WIDTH;
     };
     updateWidth();
     window.addEventListener("resize", updateWidth);
@@ -252,7 +265,8 @@ export default function SeriesCarousel({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!e.isPrimary || totalSlides <= 1) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    dragContainerWidthRef.current = e.currentTarget.clientWidth || 600;
+    dragContainerWidthRef.current =
+      e.currentTarget.clientWidth || DEFAULT_CONTAINER_WIDTH;
     if (e.pointerType === "mouse") {
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -261,7 +275,7 @@ export default function SeriesCarousel({
         status: "dragging",
         pointerId: e.pointerId,
         startX: e.clientX,
-        startTime: Date.now(),
+        startTime: performance.now(),
         offset: 0,
       });
       return;
@@ -271,7 +285,7 @@ export default function SeriesCarousel({
       pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
-      startTime: Date.now(),
+      startTime: performance.now(),
     });
   };
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -279,7 +293,10 @@ export default function SeriesCarousel({
     if (current.status === "detecting" && current.pointerId === e.pointerId) {
       const deltaX = e.clientX - current.startX;
       const deltaY = e.clientY - current.startY;
-      if (Math.abs(deltaX) > 8 || Math.abs(deltaY) > 8) {
+      if (
+        Math.abs(deltaX) > DRAG_LOCK_THRESHOLD_PX ||
+        Math.abs(deltaY) > DRAG_LOCK_THRESHOLD_PX
+      ) {
         if (Math.abs(deltaY) >= Math.abs(deltaX)) {
           updateGesture({ status: "locked-vertical" });
           return;
@@ -323,7 +340,7 @@ export default function SeriesCarousel({
       }
     } catch {}
     if (current.status === "dragging" && current.pointerId === e.pointerId) {
-      const elapsed = Math.max(1, Date.now() - current.startTime);
+      const elapsed = Math.max(1, performance.now() - current.startTime);
       const nextIdx = calculateNextSlideIndex(
         current.offset,
         elapsed,
@@ -369,7 +386,6 @@ export default function SeriesCarousel({
       aria-label={`${seriesTitle} photo carousel`}
       className="flex flex-col gap-6"
     >
-      {/* Series Carousel Stage */}
       <div
         className="relative mx-auto w-full overflow-hidden rounded-xs transition-[max-width,aspect-ratio] duration-300 ease-out select-none touch-pan-y max-h-[min(48svh,380px)] sm:max-h-[min(76vh,680px)] max-w-(--w-mobile) sm:max-w-(--w-desktop)"
         style={
@@ -400,7 +416,6 @@ export default function SeriesCarousel({
           />
         </div>
       </div>
-      {/* Slide Navigation & Indicator Strip */}
       {totalSlides > 1 && (
         <div className="flex w-full items-center justify-between gap-4 px-1">
           <SlideIndicatorBar
@@ -432,7 +447,6 @@ export default function SeriesCarousel({
           </div>
         </div>
       )}
-      {/* Frame Information & Actions Toolbar */}
       <div className="flex w-full flex-col gap-4 border-t border-line/70 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-serif text-xl tracking-tight text-ink sm:text-2xl font-normal">
@@ -481,7 +495,6 @@ export default function SeriesCarousel({
           </button>
         </div>
       </div>
-      {/* Slide Technical Specifications Drawer */}
       {showExifDrawer && detailSlots[activeIndex] && (
         <aside
           aria-label="Camera specifications for active frame"
@@ -493,7 +506,6 @@ export default function SeriesCarousel({
           {detailSlots[activeIndex]}
         </aside>
       )}
-      {/* Fullscreen Modal View */}
       {isMaximized && (
         <FullscreenDialog
           isOpen={isMaximized}

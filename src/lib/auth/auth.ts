@@ -41,7 +41,9 @@ export async function createAdminSession(options?: {
       .from("admin_sessions")
       .delete()
       .lt("expires_at", new Date().toISOString());
-  } catch {}
+  } catch (err) {
+    console.warn("[Auth] Failed to prune expired admin sessions:", err);
+  }
   const { data, error } = await db
     .from("admin_sessions")
     .insert({

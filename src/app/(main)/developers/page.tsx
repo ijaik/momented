@@ -103,7 +103,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
     <>
       <JsonLd data={[developersPageJsonLd(), websiteJsonLd()]} />
       <div className="py-8 sm:py-12 md:py-14">
-        {/* Header */}
         <header className="border-b border-line/70 pb-12 sm:pb-16">
           <div className="mb-4 sm:mb-5 flex items-center gap-3">
             <span className="h-px w-6 bg-ink/70" aria-hidden="true" />
@@ -142,9 +141,7 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
             </div>
           </div>
         </header>
-        {/* Asymmetric 12-Column Monograph */}
         <div className="divide-y divide-line/70">
-          {/* Section 01: Overview */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -174,7 +171,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
               </p>
             </div>
           </section>
-          {/* Section 02: Endpoints & Parameters */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -198,7 +194,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
                 archive along with full camera metadata, Cloudinary image
                 variants, immutable static fallbacks, and direct download links.
               </p>
-              {/* Parameters Table */}
               <div className="overflow-x-auto rounded-lg border border-line/70">
                 <table className="w-full text-left font-mono text-xs">
                   <caption id="parameters-table-caption" className="sr-only">
@@ -287,7 +282,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
               </div>
             </div>
           </section>
-          {/* Section 03: Rate Limits & Headers */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -308,7 +302,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
                 (sliding window). This comfortably supports personal scripts,
                 desktop rotators, Raycast commands, and web widgets.
               </p>
-              {/* Rate Limit Headers Table */}
               <div className="overflow-x-auto rounded-lg border border-line/70">
                 <table className="w-full text-left font-mono text-xs">
                   <caption id="ratelimit-headers-caption" className="sr-only">
@@ -373,7 +366,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
                   </tbody>
                 </table>
               </div>
-              {/* 429 Error Example */}
               <div className="rounded-lg border border-line/60 bg-paper/50 p-4 text-xs font-mono text-muted">
                 <span className="font-semibold text-ink uppercase text-[11px] block mb-2">
                   Exceeded Quota Response (HTTP 429)
@@ -386,7 +378,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
 }`}
                 </pre>
               </div>
-              {/* Edge CDN Caching Note */}
               <div className="rounded-lg border border-line/60 bg-paper/30 p-4 text-xs font-mono text-muted">
                 <span className="font-semibold text-ink uppercase text-[11px] block mb-1.5">
                   Edge CDN Caching &amp; Quota Consumption
@@ -404,7 +395,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
               </div>
             </div>
           </section>
-          {/* Section 04: Live Playground */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -422,7 +412,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
               <ApiPlayground baseUrl={baseUrl} />
             </div>
           </section>
-          {/* Section 05: Integration Examples */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -475,7 +464,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
               </div>
             </div>
           </section>
-          {/* Section 06: Response Schema */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -498,7 +486,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
               />
             </div>
           </section>
-          {/* Section 07: License and Terms */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -557,7 +544,6 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
             </div>
           </section>
         </div>
-        {/* Colophon */}
         <div className="mt-16 sm:mt-20 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-4 border-t border-line/70 pt-8">
           <p className="font-serif text-base text-muted">
             Momented for creators and builders.

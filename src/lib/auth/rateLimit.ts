@@ -19,16 +19,21 @@ const UPSTASH_PLACEHOLDERS = [
   "your-token",
 ];
 type LimiterAlgorithm = ConstructorParameters<typeof Ratelimit>[0]["limiter"];
-function isUpstashConfigured(): boolean {
+function getUpstashConfig(): { url: string; token: string } | null {
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
   const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (!url || !token || !URL.canParse(url)) return false;
-  return !UPSTASH_PLACEHOLDERS.some(
-    (placeholder) => url.includes(placeholder) || token.includes(placeholder),
-  );
+  if (!url || !token || !URL.canParse(url)) return null;
+  if (
+    UPSTASH_PLACEHOLDERS.some(
+      (placeholder) => url.includes(placeholder) || token.includes(placeholder),
+    )
+  )
+    return null;
+  return { url, token };
 }
 function getRedis(): Redis | null {
-  if (!isUpstashConfigured()) {
+  const config = getUpstashConfig();
+  if (!config) {
     if (!hasLoggedUpstashWarning) {
       console.warn(
         "[RateLimit] Upstash Redis credentials not configured. Falling back to in-memory rate limiting. Note: brute-force lockout requires persistent Redis in multi-instance serverless deployments.",
@@ -37,12 +42,7 @@ function getRedis(): Redis | null {
     }
     return null;
   }
-  if (!redis) {
-    const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
-    const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
-    if (!url || !token) return null;
-    redis = new Redis({ url, token });
-  }
+  if (!redis) redis = new Redis(config);
   return redis;
 }
 function retryAfterFromReset(resetMs: number, nowMs = Date.now()): number {
@@ -70,17 +70,17 @@ function pruneExpiredMapEntries<T extends { resetAt: number }>(
   map: Map<string, T>,
   now: number,
 ): void {
-  for (const [k, v] of map.entries()) {
-    if (now > v.resetAt) {
-      map.delete(k);
+  for (const [key, entry] of map.entries()) {
+    if (now > entry.resetAt) {
+      map.delete(key);
     }
   }
   if (map.size > MAX_MEM_CACHE_SIZE) {
     const sortedEntries = Array.from(map.entries())
       .sort((a, b) => a[1].resetAt - b[1].resetAt)
       .slice(0, Math.floor(MAX_MEM_CACHE_SIZE / 2));
-    for (const [k] of sortedEntries) {
-      map.delete(k);
+    for (const [key] of sortedEntries) {
+      map.delete(key);
     }
   }
 }

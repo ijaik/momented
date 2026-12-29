@@ -9,7 +9,10 @@ import {
   useRef,
   useTransition,
 } from "react";
-import { deletePhotoAction } from "@/actions/photos";
+import {
+  deleteCloudinaryAssetAction,
+  deletePhotoAction,
+} from "@/actions/photos";
 import {
   createSeriesAction,
   deleteSeriesAction,
@@ -26,6 +29,7 @@ import {
   notifySuccess,
 } from "@/components/ui/notifications";
 import { uploadPhotoToCloudinary } from "@/lib/cloudinary/uploadClient";
+import { mapWithConcurrency } from "@/lib/utils/concurrency";
 import type {
   PhotoOption,
   QueuedSlideFile,
@@ -213,15 +217,17 @@ function seriesEditorReducer(
     case "UPDATE_QUEUED_META": {
       if (state.mode !== "create-upload" || state.uploadPhase.status !== "idle")
         return state;
-      const copy = [...state.queuedFiles];
-      copy[action.index] = {
-        ...copy[action.index],
+      const updated = {
+        ...state.queuedFiles[action.index],
         ...(action.title !== undefined ? { title: action.title } : {}),
         ...(action.description !== undefined
           ? { description: action.description }
           : {}),
       };
-      return { ...state, queuedFiles: copy };
+      return {
+        ...state,
+        queuedFiles: state.queuedFiles.with(action.index, updated),
+      };
     }
     case "SET_UPLOAD_PHASE": {
       if (state.mode !== "create-upload") return state;
@@ -289,6 +295,11 @@ export default function SeriesManager({
     dispatch({ type: "CLOSE" });
   };
   const handleFilesSelected = (e: ChangeEvent<HTMLInputElement>) => {
+    if (
+      editorState.mode !== "create-upload" ||
+      editorState.uploadPhase.status !== "idle"
+    )
+      return;
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
     const newItems: QueuedSlideFile[] = files.map((file) => ({
@@ -348,67 +359,70 @@ export default function SeriesManager({
       return;
     }
     startFormTransition(async () => {
-      const uploadedPhotos: { id: string; publicId: string; index: number }[] =
-        [];
-      try {
+      const BATCH_UPLOAD_CONCURRENCY = 3;
+      const uploadedPhotos: ({ id?: string; publicId: string } | undefined)[] =
+        new Array(queuedFiles.length);
+      const uploadAndSaveSlide = async (
+        item: QueuedSlideFile,
+        index: number,
+        signData: Awaited<ReturnType<typeof getCloudinarySignatureAction>>,
+        signal: AbortSignal,
+      ) => {
         const total = queuedFiles.length;
-        dispatch({
-          type: "SET_UPLOAD_PHASE",
-          phase: { status: "signing", total },
-        });
-        const signData = await getCloudinarySignatureAction();
-        const CONCURRENCY = 3;
-        for (let start = 0; start < total; start += CONCURRENCY) {
-          const batch = queuedFiles.slice(start, start + CONCURRENCY);
-          await Promise.all(
-            batch.map(async (item, batchIdx) => {
-              const i = start + batchIdx;
-              const uploadData = await uploadPhotoToCloudinary(item.file, {
-                signatureData: signData,
-                onStatusChange: (s) =>
-                  dispatch({
-                    type: "SET_UPLOAD_PHASE",
-                    phase: {
-                      status: "uploading",
-                      current: i + 1,
-                      total,
-                      detail: s,
-                    },
-                  }),
-              });
+        const uploadData = await uploadPhotoToCloudinary(item.file, {
+          signatureData: signData,
+          signal,
+          onStatusChange: (detail) => {
+            if (!signal.aborted)
               dispatch({
                 type: "SET_UPLOAD_PHASE",
                 phase: {
                   status: "uploading",
-                  current: i + 1,
+                  current: index + 1,
                   total,
-                  detail: "Saving to database…",
+                  detail,
                 },
               });
-              const slideTitle =
-                item.title.trim() || `${title} — Frame ${i + 1}`;
-              const slideDescription =
-                item.description.trim() || description || undefined;
-              const saveResult = await savePhotoToDbAction({
-                title: slideTitle,
-                description: slideDescription,
-                secure_url: uploadData.secure_url,
-                public_id: uploadData.public_id,
-                width: uploadData.width,
-                height: uploadData.height,
-                image_metadata: uploadData.image_metadata,
-              });
-              if (!saveResult.id)
-                throw new Error(`Failed to save slide ${i + 1} to database.`);
-              uploadedPhotos.push({
-                id: saveResult.id,
-                publicId: uploadData.public_id,
-                index: i,
-              });
-            }),
-          );
-        }
-        uploadedPhotos.sort((a, b) => a.index - b.index);
+          },
+        });
+        uploadedPhotos[index] = { publicId: uploadData.public_id };
+        if (signal.aborted) throw signal.reason;
+        dispatch({
+          type: "SET_UPLOAD_PHASE",
+          phase: {
+            status: "uploading",
+            current: index + 1,
+            total,
+            detail: "Saving to database…",
+          },
+        });
+        const saveResult = await savePhotoToDbAction({
+          title: item.title.trim() || `${title} — Frame ${index + 1}`,
+          description: item.description.trim() || description || undefined,
+          secure_url: uploadData.secure_url,
+          public_id: uploadData.public_id,
+          width: uploadData.width,
+          height: uploadData.height,
+          image_metadata: uploadData.image_metadata,
+        });
+        if (!saveResult.id)
+          throw new Error(`Failed to save slide ${index + 1} to database.`);
+        const saved = { id: saveResult.id, publicId: uploadData.public_id };
+        uploadedPhotos[index] = saved;
+        return saved;
+      };
+      try {
+        dispatch({
+          type: "SET_UPLOAD_PHASE",
+          phase: { status: "signing", total: queuedFiles.length },
+        });
+        const signData = await getCloudinarySignatureAction();
+        const savedSlides = await mapWithConcurrency(
+          queuedFiles,
+          BATCH_UPLOAD_CONCURRENCY,
+          (item, index, signal) =>
+            uploadAndSaveSlide(item, index, signData, signal),
+        );
         dispatch({
           type: "SET_UPLOAD_PHASE",
           phase: { status: "assembling" },
@@ -416,22 +430,36 @@ export default function SeriesManager({
         const seriesFormData = new FormData();
         seriesFormData.append("title", title);
         if (description) seriesFormData.append("description", description);
-        if (uploadedPhotos[0])
-          seriesFormData.append("cover_photo_id", uploadedPhotos[0].id);
-        for (const p of uploadedPhotos)
-          seriesFormData.append("photo_ids", p.id);
+        if (savedSlides[0])
+          seriesFormData.append("cover_photo_id", savedSlides[0].id);
+        for (const slide of savedSlides)
+          seriesFormData.append("photo_ids", slide.id);
         await createSeriesAction(seriesFormData);
         notifySuccess("Series and frames created successfully.");
         closeForm();
       } catch (err) {
-        if (uploadedPhotos.length > 0) {
+        const uploaded = uploadedPhotos.filter(
+          (entry): entry is { id?: string; publicId: string } => Boolean(entry),
+        );
+        if (uploaded.length > 0) {
           dispatch({
             type: "SET_UPLOAD_PHASE",
             phase: { status: "rolling-back" },
           });
-          await Promise.allSettled(
-            uploadedPhotos.map((p) => deletePhotoAction(p.id, p.publicId)),
+          const rollbackResults = await Promise.allSettled(
+            uploaded.map((entry) =>
+              entry.id
+                ? deletePhotoAction(entry.id, entry.publicId)
+                : deleteCloudinaryAssetAction(entry.publicId),
+            ),
           );
+          for (const result of rollbackResults) {
+            if (result.status === "rejected")
+              console.error(
+                "Failed to roll back uploaded slide:",
+                result.reason,
+              );
+          }
         }
         notifyError(
           err instanceof Error ? err.message : "Failed to create series.",

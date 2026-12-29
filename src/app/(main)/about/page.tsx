@@ -15,7 +15,6 @@ export default function AboutPage() {
     <>
       <JsonLd data={[aboutPageJsonLd(), personJsonLd(), websiteJsonLd()]} />
       <div className="py-8 sm:py-12 md:py-14">
-        {/* Header */}
         <header className="border-b border-line/70 pb-12 sm:pb-16">
           <div className="mb-4 sm:mb-5 flex items-center gap-3">
             <span className="h-px w-6 bg-ink/70" aria-hidden="true" />
@@ -31,9 +30,7 @@ export default function AboutPage() {
             is where I bring them together.
           </p>
         </header>
-        {/* Asymmetric 12-Column Editorial Monograph */}
         <div className="divide-y divide-line/70">
-          {/* Section 01: The Concept */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -60,7 +57,6 @@ export default function AboutPage() {
               </p>
             </div>
           </section>
-          {/* Section 02: Curatorial Structure */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -141,7 +137,6 @@ export default function AboutPage() {
               </div>
             </div>
           </section>
-          {/* Section 03: Public Domain & License */}
           <section className="grid grid-cols-1 gap-8 py-12 md:grid-cols-12 md:gap-12 md:py-16">
             <div className="md:col-span-4">
               <span className="editorial-label text-ink font-medium">
@@ -209,7 +204,6 @@ export default function AboutPage() {
             </div>
           </section>
         </div>
-        {/* Colophon */}
         <div className="mt-16 sm:mt-20 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-4 border-t border-line/70 pt-8">
           <p className="font-serif text-base text-muted">
             Living in the in-between.

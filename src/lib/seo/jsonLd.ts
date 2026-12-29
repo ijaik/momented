@@ -168,53 +168,30 @@ export function photographJsonLd(photo: Photo): JsonLdObject {
     name: artistName,
     url: siteConfig.author.github,
   };
-  const exifEntries = photo.camera_model
+  const exifPairs: [string, string | null | undefined][] = photo.camera_model
     ? [
-        {
-          "@type": "PropertyValue",
-          name: "Camera",
-          value: photo.camera_make
+        [
+          "Camera",
+          photo.camera_make
             ? `${photo.camera_make} ${photo.camera_model}`
             : photo.camera_model,
-        },
-        ...(photo.focal_length
-          ? [
-              {
-                "@type": "PropertyValue",
-                name: "Focal Length",
-                value: photo.focal_length,
-              },
-            ]
-          : []),
-        ...(photo.aperture
-          ? [
-              {
-                "@type": "PropertyValue",
-                name: "Aperture",
-                value: photo.aperture,
-              },
-            ]
-          : []),
-        ...(photo.shutter_speed
-          ? [
-              {
-                "@type": "PropertyValue",
-                name: "Shutter Speed",
-                value: photo.shutter_speed,
-              },
-            ]
-          : []),
-        ...(photo.iso
-          ? [
-              {
-                "@type": "PropertyValue",
-                name: "ISO",
-                value: String(photo.iso),
-              },
-            ]
-          : []),
+        ],
+        ["Focal Length", photo.focal_length],
+        ["Aperture", photo.aperture],
+        ["Shutter Speed", photo.shutter_speed],
+        ["ISO", photo.iso ? String(photo.iso) : null],
       ]
-    : null;
+    : [];
+  const exifEntries =
+    exifPairs.length > 0
+      ? exifPairs
+          .filter((pair): pair is [string, string] => Boolean(pair[1]))
+          .map(([name, value]) => ({
+            "@type": "PropertyValue",
+            name,
+            value,
+          }))
+      : null;
   return {
     "@context": "https://schema.org",
     "@type": "ImageObject",

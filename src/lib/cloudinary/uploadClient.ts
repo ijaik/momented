@@ -4,8 +4,8 @@ import {
   type SavePhotoPayload,
 } from "@/actions/upload";
 
-// Cloudinary free-tier direct upload limit (10 MB)
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const UPLOAD_TIMEOUT_MS = 120_000;
 export interface UploadedCloudinaryAsset {
   secure_url: string;
   public_id: string;
@@ -18,9 +18,11 @@ export async function uploadPhotoToCloudinary(
   {
     onStatusChange,
     signatureData,
+    signal,
   }: {
     onStatusChange?: (status: string) => void;
     signatureData?: CloudinarySignatureResponse;
+    signal?: AbortSignal;
   } = {},
 ): Promise<UploadedCloudinaryAsset> {
   let fileToUpload: File | Blob = file;
@@ -35,6 +37,7 @@ export async function uploadPhotoToCloudinary(
       console.warn("Image compression failed, uploading original:", err);
     }
   }
+  if (signal?.aborted) throw signal.reason;
   const signData = signatureData ?? (await getCloudinarySignatureAction());
   onStatusChange?.("Uploading…");
   const formData = new FormData();
@@ -44,9 +47,12 @@ export async function uploadPhotoToCloudinary(
   formData.append("signature", signData.signature);
   formData.append("folder", signData.folder);
   formData.append("image_metadata", "true");
+  const requestSignal = signal
+    ? AbortSignal.any([signal, AbortSignal.timeout(UPLOAD_TIMEOUT_MS)])
+    : AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
   const uploadRes = await fetch(
     `https://api.cloudinary.com/v1_1/${signData.cloudName}/image/upload`,
-    { method: "POST", body: formData },
+    { method: "POST", body: formData, signal: requestSignal },
   );
   if (!uploadRes.ok) {
     const errorJson = (await uploadRes.json().catch(() => null)) as {
@@ -56,7 +62,7 @@ export async function uploadPhotoToCloudinary(
       errorJson?.error?.message ||
       `Cloudinary upload failed with status ${uploadRes.status}`;
     console.error("Cloudinary upload error:", errorMsg, errorJson);
-    throw new Error(errorMsg);
+    throw new Error(errorMsg, { cause: errorJson });
   }
   return uploadRes.json();
 }

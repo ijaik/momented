@@ -73,6 +73,31 @@ async function syncJunction(
     );
   }
 }
+export async function destroyCloudinaryAsset(
+  publicId: string | null | undefined,
+  { throwOnError = false }: { throwOnError?: boolean } = {},
+): Promise<void> {
+  if (!publicId || !CLOUDINARY_PUBLIC_ID_PATTERN.test(publicId)) return;
+  try {
+    await cloudinary.uploader.destroy(publicId);
+  } catch (cloudinaryError) {
+    console.error("Failed to delete Cloudinary asset:", cloudinaryError);
+    if (throwOnError) throw cloudinaryError;
+  }
+}
+export async function deleteUnreferencedCloudinaryAsset(
+  publicId: string,
+): Promise<void> {
+  const db = getAdminDb();
+  const { data, error } = await db
+    .from("photos")
+    .select("id")
+    .eq("cloudinary_public_id", publicId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data) return;
+  await destroyCloudinaryAsset(publicId, { throwOnError: true });
+}
 export async function deletePhotoFromDb(
   id: string,
   publicId?: string,
@@ -85,14 +110,7 @@ export async function deletePhotoFromDb(
     .select("cloudinary_public_id")
     .maybeSingle();
   if (error) throw new Error(error.message);
-  const resolvedPublicId = deletedPhoto?.cloudinary_public_id || publicId;
-  if (resolvedPublicId && CLOUDINARY_PUBLIC_ID_PATTERN.test(resolvedPublicId)) {
-    try {
-      await cloudinary.uploader.destroy(resolvedPublicId);
-    } catch (cloudinaryError) {
-      console.error("Failed to delete Cloudinary asset:", cloudinaryError);
-    }
-  }
+  await destroyCloudinaryAsset(deletedPhoto?.cloudinary_public_id || publicId);
 }
 export async function updatePhotoInDb(
   id: string,
@@ -203,7 +221,16 @@ export async function insertPhotoToDb(params: {
       );
     }
   } catch (err) {
-    await db.from("photos").delete().eq("id", newPhoto.id);
+    const { error: rollbackError } = await db
+      .from("photos")
+      .delete()
+      .eq("id", newPhoto.id);
+    if (rollbackError)
+      console.error(
+        "Failed to roll back inserted photo:",
+        newPhoto.id,
+        rollbackError,
+      );
     throw err;
   }
   await db
@@ -256,9 +283,15 @@ export async function createCollectionInDb(
       { skipDelete: true },
     );
   } catch (err) {
-    await (kind === "collection"
+    const { error: rollbackError } = await (kind === "collection"
       ? db.from("collections").delete().eq("id", data.id)
       : db.from("rule_collections").delete().eq("id", data.id));
+    if (rollbackError)
+      console.error(
+        `Failed to roll back inserted ${kind}:`,
+        data.id,
+        rollbackError,
+      );
     throw err;
   }
   return data.id;
@@ -352,7 +385,16 @@ export async function createSeriesInDb(params: {
       .from("series_photos")
       .insert(seriesPhotoInserts);
     if (junctionError) {
-      await db.from("series").delete().eq("id", newSeries.id);
+      const { error: rollbackError } = await db
+        .from("series")
+        .delete()
+        .eq("id", newSeries.id);
+      if (rollbackError)
+        console.error(
+          "Failed to roll back inserted series:",
+          newSeries.id,
+          rollbackError,
+        );
       throw new Error(junctionError.message);
     }
   }

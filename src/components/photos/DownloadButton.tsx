@@ -132,7 +132,8 @@ export default function DownloadButton({
         }
         triggerDownload(res.downloadUrl, targetFileName);
         transitionToTemporaryStatus("success");
-      } catch {
+      } catch (err) {
+        console.error("Failed to download photograph:", err);
         transitionToTemporaryStatus("error");
       }
     });

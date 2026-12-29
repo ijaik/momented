@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { logoutAllAction } from "@/actions/auth";
 import { getDownloadUrlAction } from "@/actions/download";
-import { editPhotoAction } from "@/actions/photos";
+import { deleteCloudinaryAssetAction, editPhotoAction } from "@/actions/photos";
 import {
   checkRateLimit,
   clearGlobalLoginFailures,
@@ -13,6 +13,7 @@ import {
   recordLoginFailure,
 } from "@/lib/auth/rateLimit";
 import {
+  isCloudinaryPublicIdInFolder,
   parsePhotoEditInput,
   sanitizeExifFields,
 } from "@/lib/utils/validation";
@@ -88,24 +89,45 @@ describe("Download Server Action Protections", () => {
 });
 describe("Admin Auth Gates & Photo Validation", () => {
   const validPhotoId = "00000000-0000-4000-8000-000000000001";
-  it("rejects unauthenticated logoutAllAction and editPhotoAction calls", async () => {
+  it("rejects unauthenticated logoutAllAction, editPhotoAction, and deleteCloudinaryAssetAction calls", async () => {
     expect(logoutAllAction()).rejects.toThrow();
     expect(
       editPhotoAction(validPhotoId, "Valid Title", "", [], []),
     ).rejects.toThrow();
+    expect(
+      deleteCloudinaryAssetAction("momented-dev/sample"),
+    ).rejects.toThrow();
+  });
+  it("isCloudinaryPublicIdInFolder enforces folder prefix and safe characters", () => {
+    expect(
+      isCloudinaryPublicIdInFolder("momented-dev/abc_123", "momented-dev"),
+    ).toBe(true);
+    expect(
+      isCloudinaryPublicIdInFolder("other-folder/abc_123", "momented-dev"),
+    ).toBe(false);
+    expect(
+      isCloudinaryPublicIdInFolder("momented-dev/a..b", "momented-dev"),
+    ).toBe(false);
+    expect(isCloudinaryPublicIdInFolder(null, "momented-dev")).toBe(false);
   });
   it("parsePhotoEditInput rejects blank/whitespace titles and trims valid text", () => {
-    expect(() => parsePhotoEditInput(validPhotoId, "   ", "", [], [])).toThrow(
-      "Title is required.",
-    );
+    expect(() =>
+      parsePhotoEditInput({
+        id: validPhotoId,
+        title: "   ",
+        description: "",
+        collectionIds: [],
+        ruleIds: [],
+      }),
+    ).toThrow("Title is required.");
     expect(
-      parsePhotoEditInput(
-        validPhotoId,
-        "  Golden Light  ",
-        "  Evening walk  ",
-        [],
-        [],
-      ),
+      parsePhotoEditInput({
+        id: validPhotoId,
+        title: "  Golden Light  ",
+        description: "  Evening walk  ",
+        collectionIds: [],
+        ruleIds: [],
+      }),
     ).toEqual({
       title: "Golden Light",
       description: "Evening walk",

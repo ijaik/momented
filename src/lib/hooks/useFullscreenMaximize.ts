@@ -20,16 +20,16 @@ export function useFullscreenMaximize() {
         document.fullscreenEnabled &&
         !document.fullscreenElement
       )
-        await document.documentElement
-          .requestFullscreen({ navigationUI: "hide" })
-          .catch(() => {});
+        await document.documentElement.requestFullscreen({
+          navigationUI: "hide",
+        });
     } catch {}
   }, []);
   const exitMaximize = useCallback(async () => {
     setIsMaximized(false);
     try {
       if (typeof document !== "undefined" && document.fullscreenElement)
-        await document.exitFullscreen().catch(() => {});
+        await document.exitFullscreen();
     } catch {}
   }, []);
   const toggleMaximize = useCallback(async () => {
@@ -46,8 +46,6 @@ export function useFullscreenMaximize() {
   });
   const onWindowKeyDown = useEffectEvent((e: globalThis.KeyboardEvent) => {
     if (isEditableEventTarget(e.target)) return;
-    // Note: Escape key dismissal is handled by FullscreenDialog's native <dialog>
-    // and by the browser's native fullscreen event.
     if (
       (e.key === "f" || e.key === "F") &&
       !e.metaKey &&

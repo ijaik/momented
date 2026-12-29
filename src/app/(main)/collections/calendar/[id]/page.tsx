@@ -59,19 +59,12 @@ async function CalendarMonthContent({
   ]);
   const monthPhotos = rawPhotos ?? [];
   if (!collection) notFound();
-  const groupedByYear = new Map<number, Photo[]>();
-  const undatedPhotos: Photo[] = [];
-  for (const photo of monthPhotos) {
-    if (isPhotoUndated(photo)) {
-      undatedPhotos.push(photo);
-      continue;
-    }
-    const { year } = getPhotoDate(photo);
-    const yearPhotos = groupedByYear.get(year);
-    if (yearPhotos) yearPhotos.push(photo);
-    else groupedByYear.set(year, [photo]);
-  }
-  const structuredYears = Array.from(groupedByYear.entries())
+  const byBucket = Map.groupBy(monthPhotos, (photo) =>
+    isPhotoUndated(photo) ? "undated" : getPhotoDate(photo).year,
+  );
+  const undatedPhotos = byBucket.get("undated") ?? [];
+  const structuredYears = Array.from(byBucket.entries())
+    .filter((entry): entry is [number, Photo[]] => typeof entry[0] === "number")
     .sort((a, b) => b[0] - a[0])
     .map(([year, photos]) => ({ year, photos }));
   const totalCount =

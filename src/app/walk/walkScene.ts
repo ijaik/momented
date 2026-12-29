@@ -31,6 +31,20 @@ const TEXTURE_LOAD_BEHIND_S = 24;
 const TEXTURE_LOAD_AHEAD_S = 36;
 const TEXTURE_UNLOAD_BEHIND_S = 36;
 const TEXTURE_UNLOAD_AHEAD_S = 48;
+const NARROW_VIEWPORT_BREAKPOINT_PX = 820;
+const INTRO_DURATION_MS = 1200;
+const INTRO_OFFSET_S = 0.6;
+const GLIDE_DURATION_MS = 950;
+const RETURN_GLIDE_DURATION_MS = 1100;
+const WHEEL_LINE_PX = 33;
+const WHEEL_STEP_SCALE = 0.014;
+const KEYBOARD_STEP_S = 3.2;
+const DRAG_THRESHOLD_SQ = 64;
+const POINTER_HISTORY_WINDOW_MS = 120;
+const FLICK_VELOCITY_THRESHOLD = 0.35;
+const TEX_SYNC_THRESHOLD_S = 2;
+const MAX_TEX_ANISOTROPY = 4;
+const END_BANNER_OFFSET_S = 1.5;
 interface FrameEntry {
   index: number;
   photo: Photo;
@@ -128,6 +142,21 @@ function drawLabelCanvas(
     LABEL_MAX_TEXT_W,
   );
   ctx.fillText(dateText, LABEL_PAD_X, dateBaselineY);
+}
+function createLabelCanvasTexture(
+  photo: Photo,
+  isDark: boolean,
+  anisotropy: number,
+): THREE.CanvasTexture {
+  const labelCanvas = document.createElement("canvas");
+  labelCanvas.width = LABEL_CANVAS_W;
+  labelCanvas.height = LABEL_CANVAS_H;
+  const labelCtx = labelCanvas.getContext("2d");
+  if (labelCtx) drawLabelCanvas(labelCtx, photo, isDark);
+  const labelTex = new THREE.CanvasTexture(labelCanvas);
+  labelTex.colorSpace = THREE.SRGBColorSpace;
+  labelTex.anisotropy = anisotropy;
+  return labelTex;
 }
 function buildRibbonGeometry(
   sFrom: number,
@@ -252,7 +281,7 @@ export function createWalkSceneController(
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(theme.bgColor);
   scene.fog = new THREE.Fog(theme.bgColor, 10, 44);
-  let isNarrowViewport = window.innerWidth < 820;
+  let isNarrowViewport = window.innerWidth < NARROW_VIEWPORT_BREAKPOINT_PX;
   const initialAspect = window.innerWidth / window.innerHeight;
   let minS = getMinWalkS(initialAspect);
   const camera = new THREE.PerspectiveCamera(
@@ -288,11 +317,14 @@ export function createWalkSceneController(
   const frameEntries = new Map<number, FrameEntry>();
   const loader = new THREE.TextureLoader();
   loader.crossOrigin = "anonymous";
-  const texAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const texAniso = Math.min(
+    MAX_TEX_ANISOTROPY,
+    renderer.capabilities.getMaxAnisotropy(),
+  );
   const maxWalkS = getMaxWalkS(photos.length);
   const reduceMotionMql = window.matchMedia("(prefers-reduced-motion: reduce)");
   const shouldReduceMotion = () => reduceMotionMql.matches;
-  const introOffsetS = minS + 0.6;
+  const introOffsetS = minS + INTRO_OFFSET_S;
   let mode: WalkMode = shouldReduceMotion()
     ? { kind: "walk" }
     : { kind: "intro", startTime: performance.now() };
@@ -324,7 +356,8 @@ export function createWalkSceneController(
   };
   let scheduleRender = () => {};
   const syncVisibleTextures = (centerS: number, force = false) => {
-    if (!force && Math.abs(centerS - lastTexSyncS) < 2) return;
+    if (!force && Math.abs(centerS - lastTexSyncS) < TEX_SYNC_THRESHOLD_S)
+      return;
     lastTexSyncS = centerS;
     const minLoadS = centerS - TEXTURE_LOAD_BEHIND_S;
     const maxLoadS = centerS + TEXTURE_LOAD_AHEAD_S;
@@ -334,14 +367,11 @@ export function createWalkSceneController(
     for (const entry of frameEntries.values()) {
       if (entry.s >= minLoadS && entry.s <= maxLoadS) {
         if (!entry.labelTex) {
-          const labelCanvas = document.createElement("canvas");
-          labelCanvas.width = LABEL_CANVAS_W;
-          labelCanvas.height = LABEL_CANVAS_H;
-          const labelCtx = labelCanvas.getContext("2d");
-          if (labelCtx) drawLabelCanvas(labelCtx, entry.photo, isDark);
-          const labelTex = new THREE.CanvasTexture(labelCanvas);
-          labelTex.colorSpace = THREE.SRGBColorSpace;
-          labelTex.anisotropy = texAniso;
+          const labelTex = createLabelCanvasTexture(
+            entry.photo,
+            isDark,
+            texAniso,
+          );
           entry.labelTex = labelTex;
           entry.labelMat.map = labelTex;
           entry.labelMat.visible = true;
@@ -448,8 +478,8 @@ export function createWalkSceneController(
         });
       }
     }
-    photos.forEach((photo, index) => {
-      if (frameEntries.has(index)) return;
+    for (const [index, photo] of photos.entries()) {
+      if (frameEntries.has(index)) continue;
       const side = getAlternatingSide(index);
       const s = getFrameAnchorS(index);
       const pt = getCorridorPoint(s);
@@ -508,37 +538,24 @@ export function createWalkSceneController(
       labelMesh.userData = entry;
       interactiveMeshes.push(printMesh, frame, labelMesh);
       frameEntries.set(index, entry);
-    });
+    }
     syncVisibleTextures(pose.s, true);
   };
-  // Entrance closing wall
-  const startPt = getCorridorPoint(CORRIDOR_START_S);
-  const startWallGeo = track(
-    new THREE.PlaneGeometry(CORRIDOR_HALF_W * 2, H_WALL),
-  );
-  const startWall = new THREE.Mesh(startWallGeo, wallMat);
-  startWall.position.set(startPt.cx, H_WALL / 2, startPt.cz);
-  startWall.lookAt(
-    startPt.cx + startPt.tx,
-    H_WALL / 2,
-    startPt.cz + startPt.tz,
-  );
-  scene.add(startWall);
+  const addClosingWall = (s: number, lookSign: 1 | -1) => {
+    const pt = getCorridorPoint(s);
+    const geo = track(new THREE.PlaneGeometry(CORRIDOR_HALF_W * 2, H_WALL));
+    const wall = new THREE.Mesh(geo, wallMat);
+    wall.position.set(pt.cx, H_WALL / 2, pt.cz);
+    wall.lookAt(pt.cx + lookSign * pt.tx, H_WALL / 2, pt.cz + lookSign * pt.tz);
+    scene.add(wall);
+  };
+  addClosingWall(CORRIDOR_START_S, 1);
   const initialEndS =
     photos.length > 0
       ? getFrameAnchorS(photos.length - 1) + END_WALL_PAD_S
       : CORRIDOR_START_S + 8;
   buildCorridor(initialEndS);
-  if (photos.length > 0) {
-    const endPt = getCorridorPoint(initialEndS);
-    const endWallGeo = track(
-      new THREE.PlaneGeometry(CORRIDOR_HALF_W * 2, H_WALL),
-    );
-    const endWall = new THREE.Mesh(endWallGeo, wallMat);
-    endWall.position.set(endPt.cx, H_WALL / 2, endPt.cz);
-    endWall.lookAt(endPt.cx - endPt.tx, H_WALL / 2, endPt.cz - endPt.tz);
-    scene.add(endWall);
-  }
+  if (photos.length > 0) addClosingWall(initialEndS, -1);
   const render = () => {
     animFrameId = null;
     if (disposed || document.hidden) return;
@@ -547,11 +564,11 @@ export function createWalkSceneController(
     lastTime = now;
     let keepAnimating = false;
     if (mode.kind === "intro") {
-      const progress = Math.min(1, (now - mode.startTime) / 1200);
+      const progress = Math.min(1, (now - mode.startTime) / INTRO_DURATION_MS);
       const ease = 1 - 2 ** (-10 * progress);
       if (progress >= 1) mode = { kind: "walk" };
       else {
-        const introS = minS + 0.6 * ease;
+        const introS = minS + INTRO_OFFSET_S * ease;
         sCoord = introS;
         targetS = introS;
         pose.s = introS;
@@ -587,7 +604,7 @@ export function createWalkSceneController(
       !glideStart &&
       mode.kind === "walk" &&
       photos.length > 0 &&
-      sCoord >= maxWalkS - 1.5;
+      sCoord >= maxWalkS - END_BANNER_OFFSET_S;
     if (shouldShowEnd !== atEnd) {
       atEnd = shouldShowEnd;
       callbacks.onAtEndChange(shouldShowEnd);
@@ -612,7 +629,7 @@ export function createWalkSceneController(
   const dismissIntro = () => {
     if (mode.kind === "intro") mode = { kind: "walk" };
   };
-  const startGlideTo = (endPose: CameraPose, duration = 950) => {
+  const startGlideTo = (endPose: CameraPose, duration = GLIDE_DURATION_MS) => {
     glideStart = {
       startTime: performance.now(),
       duration,
@@ -631,14 +648,17 @@ export function createWalkSceneController(
     }
     startGlideTo(
       getFocusPoseForFrame(entry.s, entry.side, entry.w, isNarrowViewport),
-      950,
+      GLIDE_DURATION_MS,
     );
   };
   const stepBack = () => {
     mode = { kind: "walk" };
     const clampedS = clampWalkS(sCoord, maxWalkS, minS);
     targetS = clampedS;
-    startGlideTo(getWalkPoseForS(clampedS, isNarrowViewport), 950);
+    startGlideTo(
+      getWalkPoseForS(clampedS, isNarrowViewport),
+      GLIDE_DURATION_MS,
+    );
   };
   const navigateAdjacent = (direction: 1 | -1) => {
     if (mode.kind !== "focus") return;
@@ -650,9 +670,12 @@ export function createWalkSceneController(
     mode = { kind: "walk" };
     atEnd = false;
     callbacks.onAtEndChange(false);
-    const startS = minS + 0.6;
+    const startS = minS + INTRO_OFFSET_S;
     targetS = startS;
-    startGlideTo(getWalkPoseForS(startS, isNarrowViewport), 1100);
+    startGlideTo(
+      getWalkPoseForS(startS, isNarrowViewport),
+      RETURN_GLIDE_DURATION_MS,
+    );
   };
   const handleVisibilityChange = () => {
     if (document.hidden) cancelScheduledFrame();
@@ -661,7 +684,7 @@ export function createWalkSceneController(
   const handleResize = () => {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    isNarrowViewport = width < 820;
+    isNarrowViewport = width < NARROW_VIEWPORT_BREAKPOINT_PX;
     const aspect = width / height;
     camera.aspect = aspect;
     camera.fov = getWalkCameraFov(aspect);
@@ -721,8 +744,8 @@ export function createWalkSceneController(
         stepBack();
         return;
       }
-      const delta = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
-      targetS = clampWalkS(targetS + -delta * 0.014, maxWalkS, minS);
+      const delta = e.deltaMode === 1 ? e.deltaY * WHEEL_LINE_PX : e.deltaY;
+      targetS = clampWalkS(targetS + -delta * WHEEL_STEP_SCALE, maxWalkS, minS);
       scheduleRender();
     },
     handlePointerDown(e) {
@@ -740,7 +763,7 @@ export function createWalkSceneController(
       if (!pointerDown) return;
       const dx = e.clientX - pointerDown.x;
       const dy = e.clientY - pointerDown.y;
-      if (!isDragging && dx * dx + dy * dy > 64) {
+      if (!isDragging && dx * dx + dy * dy > DRAG_THRESHOLD_SQ) {
         isDragging = true;
         dismissIntro();
         if (mode.kind === "focus") stepBack();
@@ -750,7 +773,7 @@ export function createWalkSceneController(
         pointerHistory.push({ x: e.clientX, y: e.clientY, time: now });
         while (
           pointerHistory.length > 0 &&
-          now - pointerHistory[0].time > 120
+          now - pointerHistory[0].time > POINTER_HISTORY_WINDOW_MS
         ) {
           pointerHistory.shift();
         }
@@ -766,7 +789,8 @@ export function createWalkSceneController(
     },
     handlePointerUp(e) {
       try {
-        e.captureTarget.releasePointerCapture(e.pointerId);
+        if (e.captureTarget.hasPointerCapture(e.pointerId))
+          e.captureTarget.releasePointerCapture(e.pointerId);
       } catch {}
       if (!pointerDown) return;
       const wasDrag = isDragging;
@@ -779,7 +803,7 @@ export function createWalkSceneController(
         const dt = Math.max(16, last.time - first.time);
         const delta = getAxisDragDelta(last.x - first.x, last.y - first.y);
         const velocity = delta / dt;
-        if (Math.abs(velocity) > 0.35) {
+        if (Math.abs(velocity) > FLICK_VELOCITY_THRESHOLD) {
           const momentumFactor = isNarrowViewport ? 2.8 : 1.4;
           targetS = clampWalkS(
             targetS + velocity * momentumFactor,
@@ -810,7 +834,8 @@ export function createWalkSceneController(
     },
     handlePointerCancel(e) {
       try {
-        e.captureTarget.releasePointerCapture(e.pointerId);
+        if (e.captureTarget.hasPointerCapture(e.pointerId))
+          e.captureTarget.releasePointerCapture(e.pointerId);
       } catch {}
       pointerDown = null;
       isDragging = false;
@@ -820,32 +845,31 @@ export function createWalkSceneController(
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Escape") {
         if (mode.kind === "focus") stepBack();
-      } else if (
+        return;
+      }
+      const direction: 1 | -1 | 0 =
         e.code === "ArrowUp" ||
         e.code === "KeyW" ||
         e.code === "ArrowRight" ||
         e.code === "KeyD"
-      ) {
-        e.preventDefault();
-        dismissIntro();
-        if (mode.kind === "focus") navigateAdjacent(1);
-        else {
-          targetS = clampWalkS(targetS + 3.2, maxWalkS, minS);
-          scheduleRender();
-        }
-      } else if (
-        e.code === "ArrowDown" ||
-        e.code === "KeyS" ||
-        e.code === "ArrowLeft" ||
-        e.code === "KeyA"
-      ) {
-        e.preventDefault();
-        dismissIntro();
-        if (mode.kind === "focus") navigateAdjacent(-1);
-        else {
-          targetS = clampWalkS(targetS - 3.2, maxWalkS, minS);
-          scheduleRender();
-        }
+          ? 1
+          : e.code === "ArrowDown" ||
+              e.code === "KeyS" ||
+              e.code === "ArrowLeft" ||
+              e.code === "KeyA"
+            ? -1
+            : 0;
+      if (direction === 0) return;
+      e.preventDefault();
+      dismissIntro();
+      if (mode.kind === "focus") navigateAdjacent(direction);
+      else {
+        targetS = clampWalkS(
+          targetS + direction * KEYBOARD_STEP_S,
+          maxWalkS,
+          minS,
+        );
+        scheduleRender();
       }
     },
     returnToStart,

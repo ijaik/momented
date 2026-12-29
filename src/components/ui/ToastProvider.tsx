@@ -26,7 +26,19 @@ export default function ToastProvider() {
   const timersRef = useRef<Map<string, ToastTimerEntry>>(new Map());
   const dismissRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const toastsRef = useRef<ToastItem[]>([]);
+  const pendingFocusRef = useRef<{ targetId: string | null } | null>(null);
   const confirmTitleId = useId();
+  useEffect(() => {
+    toastsRef.current = toasts;
+    const pending = pendingFocusRef.current;
+    if (!pending) return;
+    pendingFocusRef.current = null;
+    const target = pending.targetId
+      ? (dismissRefs.current.get(pending.targetId) ?? previousFocusRef.current)
+      : previousFocusRef.current;
+    target?.focus();
+  }, [toasts]);
   const clearToastTimer = useCallback((id: string) => {
     const entry = timersRef.current.get(id);
     if (entry?.timeoutId) clearTimeout(entry.timeoutId);
@@ -35,9 +47,9 @@ export default function ToastProvider() {
   const dismissToast = useCallback(
     (id: string) => {
       clearToastTimer(id);
-      setToasts((prev) => {
-        const idx = prev.findIndex((t) => t.id === id);
-        if (idx === -1) return prev;
+      const current = toastsRef.current;
+      const idx = current.findIndex((t) => t.id === id);
+      if (idx !== -1) {
         const activeButton = dismissRefs.current.get(id);
         const wasFocusedInside =
           typeof document !== "undefined" &&
@@ -46,15 +58,15 @@ export default function ToastProvider() {
             activeButton
               .closest("[data-toast-item]")
               ?.contains(document.activeElement));
-        const next = prev.filter((t) => t.id !== id);
         if (wasFocusedInside) {
-          queueMicrotask(() => {
-            const targetToast = next[idx] ?? next[idx - 1];
-            if (targetToast) dismissRefs.current.get(targetToast.id)?.focus();
-            else previousFocusRef.current?.focus();
-          });
+          const remaining = current.filter((t) => t.id !== id);
+          const targetToast = remaining[idx] ?? remaining[idx - 1];
+          pendingFocusRef.current = { targetId: targetToast?.id ?? null };
         }
-        return next;
+      }
+      setToasts((prev) => {
+        const next = prev.filter((t) => t.id !== id);
+        return next.length === prev.length ? prev : next;
       });
     },
     [clearToastTimer],

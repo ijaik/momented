@@ -22,6 +22,14 @@ type FileCacheState =
   | { status: "loading"; url: string; promise: Promise<File | null> }
   | { status: "ready"; url: string; file: File }
   | { status: "failed"; url: string };
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    (error as { name: string }).name === "AbortError"
+  );
+}
 export default function ShareDialog({
   title = "",
   photoId,
@@ -128,22 +136,12 @@ export default function ShareDialog({
         }
         shared = true;
       } catch (shareError: unknown) {
-        if (
-          typeof shareError === "object" &&
-          shareError !== null &&
-          "name" in shareError &&
-          (shareError as { name: string }).name !== "AbortError"
-        ) {
+        if (!isAbortError(shareError)) {
           try {
             await navigator.share(standardData);
             shared = true;
           } catch (fallbackError: unknown) {
-            if (
-              typeof fallbackError === "object" &&
-              fallbackError !== null &&
-              "name" in fallbackError &&
-              (fallbackError as { name: string }).name !== "AbortError"
-            ) {
+            if (!isAbortError(fallbackError)) {
               setActionStatus({
                 status: "error",
                 message: "Couldn't share right now — copy the link instead.",

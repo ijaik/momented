@@ -79,7 +79,8 @@ export default function PhotoManager({
       try {
         await deletePhotoAction(id, publicId);
         notifySuccess("Photograph permanently deleted.");
-      } catch {
+      } catch (err) {
+        console.error("Failed to delete photograph:", err);
         notifyError("Failed to delete photograph.");
       } finally {
         setDeletingPhotoId(null);
@@ -101,17 +102,10 @@ export default function PhotoManager({
           onStatusChange: (step) => setUploadState({ phase: "active", step }),
         });
         setUploadState({ phase: "active", step: "Saving photo data…" });
-        const titleInput = form.elements.namedItem("title") as HTMLInputElement;
-        const descriptionInput = form.elements.namedItem(
-          "description",
-        ) as HTMLTextAreaElement;
-        const artistInput = form.elements.namedItem(
-          "artist",
-        ) as HTMLInputElement;
         await savePhotoToDbAction({
-          title: titleInput.value,
-          description: descriptionInput.value,
-          artistInput: artistInput.value,
+          title: String(formDataNative.get("title") ?? ""),
+          description: String(formDataNative.get("description") ?? ""),
+          artistInput: String(formDataNative.get("artist") ?? ""),
           collectionIds: formDataNative.getAll("collection_ids").map(String),
           ruleIds: formDataNative.getAll("rule_ids").map(String),
           secure_url: uploadData.secure_url,
@@ -156,7 +150,8 @@ export default function PhotoManager({
         );
         setEditingPhotoId(null);
         notifySuccess("Changes saved successfully.");
-      } catch {
+      } catch (err) {
+        console.error("Failed to save photo changes:", err);
         notifyError("Failed to save changes.");
       }
     });

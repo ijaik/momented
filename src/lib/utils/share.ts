@@ -1,8 +1,12 @@
 import { getOptimizedImageUrl } from "@/lib/cloudinary/cloudinaryUtils";
+
+const SHARE_IMAGE_TIMEOUT_MS = 10_000;
 export async function imageUrlToFile(imageUrl: string): Promise<File | null> {
   const jpegUrl = getOptimizedImageUrl(imageUrl, 1600, { format: "jpg" });
   try {
-    const response = await fetch(jpegUrl);
+    const response = await fetch(jpegUrl, {
+      signal: AbortSignal.timeout(SHARE_IMAGE_TIMEOUT_MS),
+    });
     if (!response.ok)
       throw new Error(`Fetch failed with status ${response.status}`);
     const blob = await response.blob();

@@ -7,9 +7,16 @@ import {
   Play,
 } from "lucide-react";
 import Image from "next/image";
-import { useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import CopyButton from "@/components/ui/CopyButton";
 
+const REQUEST_TIMEOUT_MS = 10_000;
 const emptySubscribe = () => () => {};
 function getClientOrigin(): string {
   return typeof window !== "undefined" ? window.location.origin : "";
@@ -32,7 +39,12 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
   } | null>(null);
   const [result, setResult] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Build query string cleanly using URLSearchParams
+  const activeControllerRef = useRef<AbortController | null>(null);
+  const abortActiveRequest = useCallback(() => {
+    activeControllerRef.current?.abort();
+    activeControllerRef.current = null;
+  }, []);
+  useEffect(() => abortActiveRequest, [abortActiveRequest]);
   const params = new URLSearchParams();
   if (orientation !== "all") params.set("orientation", orientation);
   if (mode === "redirect") params.set("redirect", "true");
@@ -44,34 +56,69 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
   const endpointPath = `/api/v1/photos/random${queryString}`;
   const fullUrl = `${origin}${endpointPath}`;
   const handleAction = async () => {
-    if (mode === "json") {
-      setLoading(true);
-      setError(null);
-      const start = performance.now();
-      try {
-        const res = await fetch(endpointPath, {
-          headers: { Accept: "application/json" },
-        });
-        const remaining = res.headers.get("x-ratelimit-remaining");
-        const limit = res.headers.get("x-ratelimit-limit");
-        if (remaining !== null) setRateLimitInfo({ remaining, limit });
-        const data = await res.json();
-        setResponseTime(Math.round(performance.now() - start));
-        if (!res.ok) {
-          setError(
-            res.status === 429
-              ? `${data?.message || "Rate limit exceeded."} (Retry after ${data?.retry_after_seconds || 60}s)`
-              : data?.message || "Failed to fetch photo",
-          );
-          setResult(null);
-        } else setResult(data);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
+    if (mode !== "json") {
+      window.open(fullUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    abortActiveRequest();
+    const controller = new AbortController();
+    activeControllerRef.current = controller;
+    setLoading(true);
+    setError(null);
+    const start = performance.now();
+    try {
+      const res = await fetch(endpointPath, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        ]),
+      });
+      if (controller.signal.aborted) return;
+      const remaining = res.headers.get("x-ratelimit-remaining");
+      const limit = res.headers.get("x-ratelimit-limit");
+      if (remaining !== null) setRateLimitInfo({ remaining, limit });
+      const contentType = res.headers.get("content-type") ?? "";
+      const data = contentType.includes("application/json")
+        ? await res.json()
+        : null;
+      if (controller.signal.aborted) return;
+      setResponseTime(Math.round(performance.now() - start));
+      if (!res.ok) {
+        setError(
+          res.status === 429
+            ? `${data?.message || "Rate limit exceeded."} (Retry after ${data?.retry_after_seconds || 60}s)`
+            : data?.message || `HTTP ${res.status} ${res.statusText}`.trim(),
+        );
         setResult(null);
-      } finally {
+        return;
+      }
+      if (!data) {
+        setError("Unexpected non-JSON response");
+        setResult(null);
+        return;
+      }
+      setResult(data);
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      )
+        return;
+      setError(
+        err instanceof DOMException && err.name === "TimeoutError"
+          ? `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s`
+          : err instanceof Error
+            ? err.message
+            : "Network error",
+      );
+      setResult(null);
+    } finally {
+      if (activeControllerRef.current === controller) {
+        activeControllerRef.current = null;
         setLoading(false);
       }
-    } else window.open(fullUrl, "_blank"); // For redirect or download modes, open target URL directly
+    }
   };
   const photoData = (result?.data as Record<string, unknown>) || null;
   const imageData = (photoData?.image as Record<string, unknown>) || null;
@@ -90,28 +137,34 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 w-full min-w-0">
-          {/* Orientation Filter */}
           <label className="sr-only" htmlFor="orientation-select">
             Filter by orientation
           </label>
           <select
             id="orientation-select"
             value={orientation}
-            onChange={(e) => setOrientation(e.target.value)}
+            onChange={(e) => {
+              abortActiveRequest();
+              setLoading(false);
+              setOrientation(e.target.value);
+            }}
             className="h-9 w-full sm:w-auto max-w-full cursor-pointer rounded-md border border-line bg-paper px-3 text-xs font-mono text-ink focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ink"
           >
             <option value="all">Orientation: All</option>
             <option value="portrait">Orientation: Portrait</option>
             <option value="landscape">Orientation: Landscape</option>
           </select>
-          {/* Mode / Parameter Filter */}
           <label className="sr-only" htmlFor="mode-select">
             Select response mode
           </label>
           <select
             id="mode-select"
             value={mode}
-            onChange={(e) => setMode(e.target.value as ApiMode)}
+            onChange={(e) => {
+              abortActiveRequest();
+              setLoading(false);
+              setMode(e.target.value as ApiMode);
+            }}
             className="h-9 w-full sm:w-auto max-w-full truncate cursor-pointer rounded-md border border-line bg-paper px-3 text-xs font-mono text-ink focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ink"
           >
             <option value="json">Response: JSON Metadata</option>
@@ -119,7 +172,6 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
             <option value="raw">Action: Raw Master (&amp;raw=true)</option>
             <option value="download">Action: Download (?download=true)</option>
           </select>
-          {/* Action Button */}
           <button
             type="button"
             onClick={handleAction}
@@ -145,7 +197,6 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
           </button>
         </div>
       </div>
-      {/* Target URL Preview */}
       <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-line/50 bg-paper/60 px-3.5 py-2.5 font-mono text-xs">
         <div className="flex items-center gap-2 overflow-x-auto text-muted min-w-0">
           <span className="font-semibold text-ink uppercase text-[11px] shrink-0">
@@ -163,7 +214,6 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
           <ArrowUpRight size={11} aria-hidden="true" />
         </a>
       </div>
-      {/* Mode Guidance Note */}
       {mode !== "json" && (
         <div className="mt-4 rounded-lg border border-line/60 bg-paper/40 p-4 text-xs font-mono text-muted">
           {mode === "redirect" && (
@@ -191,7 +241,6 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
           )}
         </div>
       )}
-      {/* Results View for JSON mode */}
       {mode === "json" && result && (
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {thumbnailUrl && (
@@ -211,13 +260,13 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
               <div className="text-xs font-mono text-muted flex items-center justify-between gap-2">
                 <span className="truncate font-medium text-ink">{title}</span>
                 <div className="flex items-center gap-2.5 shrink-0 text-[11px]">
-                  {rateLimitInfo?.remaining !== null && (
+                  {rateLimitInfo?.remaining != null && (
                     <span className="text-muted">
-                      {rateLimitInfo?.remaining}/{rateLimitInfo?.limit || "60"}{" "}
+                      {rateLimitInfo.remaining}/{rateLimitInfo.limit || "60"}{" "}
                       left
                     </span>
                   )}
-                  {responseTime && (
+                  {responseTime !== null && (
                     <span className="text-faint">{responseTime}ms</span>
                   )}
                 </div>

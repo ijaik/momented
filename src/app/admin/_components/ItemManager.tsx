@@ -153,7 +153,8 @@ export default function ItemManager<
       try {
         await deleteAction(id);
         notifySuccess(`${title} deleted.`);
-      } catch {
+      } catch (err) {
+        console.error(`Failed to delete ${title.toLowerCase()}:`, err);
         notifyError(`Failed to delete ${title.toLowerCase()}.`);
       } finally {
         setPendingOp({ type: "none" });
@@ -172,8 +173,11 @@ export default function ItemManager<
           form.reset();
           setMode({ type: "idle" });
           notifySuccess(`${title} created.`);
+        } else {
+          notifyError(`Failed to create ${title.toLowerCase()}.`);
         }
-      } catch {
+      } catch (err) {
+        console.error(`Failed to create ${title.toLowerCase()}:`, err);
         notifyError(`Failed to create ${title.toLowerCase()}.`);
       } finally {
         setPendingOp({ type: "none" });
@@ -189,7 +193,8 @@ export default function ItemManager<
         await editAction(id, new FormData(form));
         setMode({ type: "idle" });
         notifySuccess(`${title} updated.`);
-      } catch {
+      } catch (err) {
+        console.error(`Failed to update ${title.toLowerCase()}:`, err);
         notifyError(`Failed to update ${title.toLowerCase()}.`);
       } finally {
         setPendingOp({ type: "none" });

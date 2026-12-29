@@ -19,6 +19,7 @@ type ConfirmListener = (
 ) => void;
 const toastListeners = new Set<ToastListener>();
 let confirmHandler: ConfirmListener | null = null;
+let nextToastId = 0;
 export function registerToastListener(listener: ToastListener) {
   toastListeners.add(listener);
   return () => {
@@ -33,13 +34,11 @@ export function registerConfirmHandler(handler: ConfirmListener) {
 }
 function emitToast(type: ToastType, message: string): string {
   const item: ToastItem = {
-    id: Math.random().toString(36).slice(2),
+    id: String(++nextToastId),
     type,
     message,
   };
-  toastListeners.forEach((l) => {
-    l(item);
-  });
+  for (const listener of toastListeners) listener(item);
   return item.id;
 }
 export const notifySuccess = (message: string) => emitToast("success", message);
