@@ -70,8 +70,12 @@ describe("Public Wallpaper API (/api/v1/photos/random)", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("application/json");
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(res.headers.get("Cache-Control")).toContain("max-age=60");
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=60");
-    expect(res.headers.get("Vary")).toContain("Accept");
+    expect(res.headers.get("Cache-Control")).toContain(
+      "stale-while-revalidate=3600",
+    );
+    expect(res.headers.get("Vary")).toBeNull();
     const json = await res.json();
     expect(json.status).toBe("success");
     expect(json.data.id).toBeDefined();
@@ -116,9 +120,12 @@ describe("Public Wallpaper API (/api/v1/photos/random)", () => {
     const location = res.headers.get("Location");
     expect(location).toBeDefined();
     expect(location).toContain("res.cloudinary.com");
-    expect(location).toContain("w_1920");
-    expect(res.headers.get("Cache-Control")).toContain("s-maxage=60");
-    expect(res.headers.get("Vary")).toContain("Accept");
+    expect(location).toContain("w_1600");
+    expect(location).toContain("f_jpg");
+    expect(res.headers.get("Cache-Control")).toContain(
+      "stale-while-revalidate=3600",
+    );
+    expect(res.headers.get("Vary")).toBeNull();
   });
   it("GET ?redirect=true&raw=true redirects (302) to uncompressed raw master", async () => {
     currentMockPool = mockPhotos;
@@ -207,6 +214,7 @@ describe("Public Wallpaper API (/api/v1/photos/random)", () => {
     );
     const res = await GET(req);
     expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=15");
     const json = await res.json();
     expect(json.status).toBe("success");
     expect(json.data.image.url).toContain("/fallback-photos/");

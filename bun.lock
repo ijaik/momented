@@ -597,7 +597,7 @@
 
     "ignore": ["ignore@5.3.2", "", {}, "sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g=="],
 
-    "imagepressor": ["imagepressor@0.2.4", "", {}, "sha512-6VZvrPidrvlek5dS7cXJOa/6kcC6O1QOYSk8wRLv4mkysqmN+/+NVzARylX18WLs5sF0nIpKPLgQzuQZrehtAA=="],
+    "imagepressor": ["imagepressor@0.2.5", "", {}, "sha512-DYslHuX6BLPUnDdPLwUDRAptZGnfBmgeHtlFp8R8TpuOmUFNY8kbe7CTQfHvy2q8pxFnAPEy/2Kg04OoYHTNLQ=="],
 
     "imurmurhash": ["imurmurhash@0.1.4", "", {}, "sha512-JmXMZ6wuvDmLiHEml9ykzqO6lwFbof0GG4IkcGaENdCRDDmMVnny7s5HsIgHCbaq0w2MyPhDqkhTUgS2LU2PHA=="],
 

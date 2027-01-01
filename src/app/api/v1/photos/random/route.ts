@@ -15,10 +15,17 @@ const CORS_HEADERS = {
 };
 const CACHE_HEADERS = {
   ...CORS_HEADERS,
-  "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
-  "CDN-Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
-  "Vercel-CDN-Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
-  Vary: "Accept",
+  "Cache-Control":
+    "public, max-age=60, s-maxage=60, stale-while-revalidate=3600",
+  "CDN-Cache-Control": "public, s-maxage=60, stale-while-revalidate=3600",
+  "Vercel-CDN-Cache-Control":
+    "public, s-maxage=60, stale-while-revalidate=3600",
+};
+const FALLBACK_CACHE_HEADERS = {
+  ...CORS_HEADERS,
+  "Cache-Control": "public, s-maxage=15",
+  "CDN-Cache-Control": "public, s-maxage=15",
+  "Vercel-CDN-Cache-Control": "public, s-maxage=15",
 };
 function parseBoolParam(params: URLSearchParams, key: string): boolean {
   const value = params.get(key);
@@ -112,10 +119,6 @@ export async function GET(request: NextRequest) {
       },
     );
   }
-  const responseHeaders = {
-    ...CACHE_HEADERS,
-    ...rateLimitHeaders,
-  };
   const baseUrl = request.nextUrl.origin || siteConfig.url.replace(/\/$/, "");
   let photos: ApiPhoto[] = [];
   try {
@@ -132,12 +135,16 @@ export async function GET(request: NextRequest) {
   const shouldDownload = parseBoolParam(searchParams, "download");
   const wantsRaw = parseBoolParam(searchParams, "raw");
   if (!photos || photos.length === 0) {
+    const fallbackHeaders = {
+      ...FALLBACK_CACHE_HEADERS,
+      ...rateLimitHeaders,
+    };
     const fallback = getStaticFallbackPhoto(orientation);
     const fallbackAssetUrl = `${baseUrl}/fallback-photos/${fallback.fallback_filename}`;
     if (shouldRedirect || shouldDownload) {
       return NextResponse.redirect(fallbackAssetUrl, {
         status: 302,
-        headers: responseHeaders,
+        headers: fallbackHeaders,
       });
     }
     const payload = buildPhotoPayload(fallback, baseUrl, {
@@ -148,17 +155,29 @@ export async function GET(request: NextRequest) {
     });
     return NextResponse.json(payload, {
       status: 200,
+      headers: fallbackHeaders,
+    });
+  }
+  const responseHeaders = {
+    ...CACHE_HEADERS,
+    ...rateLimitHeaders,
+  };
+  let pool = photos;
+  if (orientation === "portrait")
+    pool = photos.filter((p) => (p.height ?? 0) >= (p.width ?? 0));
+  else if (orientation === "landscape")
+    pool = photos.filter((p) => (p.width ?? 0) > (p.height ?? 0));
+  if (pool.length === 0) pool = photos;
+  const photo = pool[Math.floor(Math.random() * pool.length)];
+  if (shouldRedirect) {
+    const targetUrl = wantsRaw
+      ? photo.cloudinary_url
+      : getOptimizedImageUrl(photo.cloudinary_url, 1600, { format: "jpg" });
+    return NextResponse.redirect(targetUrl, {
+      status: 302,
       headers: responseHeaders,
     });
   }
-  let pool = photos;
-  if (orientation === "portrait") {
-    pool = photos.filter((p) => (p.height ?? 0) >= (p.width ?? 0));
-  } else if (orientation === "landscape") {
-    pool = photos.filter((p) => (p.width ?? 0) > (p.height ?? 0));
-  }
-  if (pool.length === 0) pool = photos;
-  const photo = pool[Math.floor(Math.random() * pool.length)];
   const wallpaperUrl = getOptimizedImageUrl(photo.cloudinary_url, 1920);
   const thumbnailUrl = getOptimizedImageUrl(photo.cloudinary_url, 640);
   const edgeFallbackFilename =
@@ -166,13 +185,6 @@ export async function GET(request: NextRequest) {
       ? "fallback-portrait.jpg"
       : "fallback-landscape.jpg";
   const edgeFallbackUrl = `${baseUrl}/fallback-photos/${edgeFallbackFilename}`;
-  if (shouldRedirect) {
-    const targetUrl = wantsRaw ? photo.cloudinary_url : wallpaperUrl;
-    return NextResponse.redirect(targetUrl, {
-      status: 302,
-      headers: responseHeaders,
-    });
-  }
   if (shouldDownload) {
     let downloadUrl = wallpaperUrl;
     if (photo.cloudinary_public_id && process.env.CLOUDINARY_API_SECRET) {
