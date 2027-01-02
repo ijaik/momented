@@ -68,7 +68,7 @@
 
 - **Database-Backed Stateful Sessions** — Robust session tracking in Supabase (`admin_sessions`) with instant single-device logout and global multi-device revocation ("Log out all devices").
 - **Leaked-Secret Defense** — Signed JWT tokens require an active database session record; attackers with stolen JWT secrets cannot forge valid admin access without passing bcrypt password authentication.
-- **Multi-Tier Brute-Force Lockout** — Distributed IP-based and global attempt throttling with automatic lockout periods.
+- **Global Brute-Force Lockout** — Locks `/admin/login` globally for 1 hour after 5 wrong passwords (even for the admin), backed by Upstash Redis with automatic in-memory fallback.
 - **Direct-to-Cloudinary Signed Uploads** — Client-side uploads signed via server-side HMAC signatures, avoiding server memory bottlenecks. Features native client compression while preserving EXIF headers.
 - **Hardened Cookie Security** — Strictly enforces `__Host-` prefixes, `HttpOnly`, `SameSite=Strict`, and `Secure` attributes in production.
 
@@ -129,7 +129,7 @@ Visit [`/developers`](https://momented.vercel.app/developers) for the interactiv
 
 - [Bun](https://bun.sh/) (v1.2 or higher)
 - Active accounts with [Supabase](https://supabase.com/) and [Cloudinary](https://cloudinary.com/)
-- _(Optional)_ An [Upstash Redis](https://upstash.com/) database for distributed rate limiting and lockout (in-memory fallback is active by default)
+- _(Optional)_ An [Upstash Redis](https://upstash.com/) database for distributed API rate limiting (60 req/hr/IP) and global 1-hour admin login lockout (in-memory fallback is active by default)
 
 ### 1. Clone & Install
 
@@ -184,19 +184,19 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The studio 
 
 ## ⚙️ Environment Variables Reference
 
-| Variable                               | Required | Description                                                                                                              |
-| :------------------------------------- | :------: | :----------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL`                 | Optional | Canonical site origin (e.g., `http://localhost:3000` or `https://momented.vercel.app`).                                  |
-| `NEXT_PUBLIC_SUPABASE_URL`             | **Yes**  | Your Supabase project URL (`https://<project-ref>.supabase.co`).                                                         |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **Yes**  | Your Supabase public anonymous API key (used for client and cached public queries).                                      |
-| `SUPABASE_SECRET_KEY`                  | **Yes**  | Your Supabase `service_role` secret key (used for studio mutations and session management; never exposed to the client). |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`    | **Yes**  | Cloudinary cloud identifier for media optimization and image delivery.                                                   |
-| `CLOUDINARY_API_KEY`                   | **Yes**  | Cloudinary API access key for client upload signature verification.                                                      |
-| `CLOUDINARY_API_SECRET`                | **Yes**  | Cloudinary API secret for generating server-side HMAC signatures.                                                        |
-| `ADMIN_PASSWORD_HASH`                  | **Yes**  | Bcrypt hash of your admin password (cost factor 12).                                                                     |
-| `ADMIN_SESSION_SECRET`                 | **Yes**  | High-entropy string (32+ characters) used for signing and verifying JWT session tokens.                                  |
-| `UPSTASH_REDIS_REST_URL`               | Optional | Upstash Redis REST endpoint for distributed rate limiting and brute-force lockout. If omitted, uses in-memory store.     |
-| `UPSTASH_REDIS_REST_TOKEN`             | Optional | Upstash Redis REST authorization token.                                                                                  |
+| Variable                               | Required | Description                                                                                                                                           |
+| :------------------------------------- | :------: | :---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`                 | Optional | Canonical site origin (e.g., `http://localhost:3000` or `https://momented.vercel.app`).                                                               |
+| `NEXT_PUBLIC_SUPABASE_URL`             | **Yes**  | Your Supabase project URL (`https://<project-ref>.supabase.co`).                                                                                      |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | **Yes**  | Your Supabase public anonymous API key (used for client and cached public queries).                                                                   |
+| `SUPABASE_SECRET_KEY`                  | **Yes**  | Your Supabase `service_role` secret key (used for studio mutations and session management; never exposed to the client).                              |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`    | **Yes**  | Cloudinary cloud identifier for media optimization and image delivery.                                                                                |
+| `CLOUDINARY_API_KEY`                   | **Yes**  | Cloudinary API access key for client upload signature verification.                                                                                   |
+| `CLOUDINARY_API_SECRET`                | **Yes**  | Cloudinary API secret for generating server-side HMAC signatures.                                                                                     |
+| `ADMIN_PASSWORD_HASH`                  | **Yes**  | Bcrypt hash of your admin password (cost factor 12).                                                                                                  |
+| `ADMIN_SESSION_SECRET`                 | **Yes**  | High-entropy string (32+ characters) used for signing and verifying JWT session tokens.                                                               |
+| `UPSTASH_REDIS_REST_URL`               | Optional | Upstash Redis REST endpoint for distributed API rate limiting (60 req/hr/IP) and global 1-hour admin login lockout. If omitted, uses in-memory store. |
+| `UPSTASH_REDIS_REST_TOKEN`             | Optional | Upstash Redis REST authorization token.                                                                                                               |
 
 ---
 
@@ -205,7 +205,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The studio 
 Momented maintains a strict zero-error policy across typechecking, linting, and automated unit testing:
 
 ```bash
-# Run the complete test suite (82 tests across 10 suites)
+# Run the complete test suite (84 tests across 10 suites)
 bun test
 
 # Typecheck TypeScript definitions

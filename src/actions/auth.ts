@@ -14,63 +14,49 @@ import {
 } from "@/lib/auth/auth";
 import {
   clearGlobalLoginFailures,
-  clearLoginFailures,
+  formatLockoutMessage,
   getGlobalLoginLockout,
-  getLoginLockout,
   recordGlobalLoginFailure,
-  recordLoginFailure,
 } from "@/lib/auth/rateLimit";
 import { getClientIp } from "@/lib/auth/request";
 export interface LoginState {
   error?: string;
+  lockedOut?: boolean;
+  retryAfterSeconds?: number;
+  lockId?: number;
 }
 export async function loginAction(
   _prevState: LoginState,
   formData: FormData,
 ): Promise<LoginState> {
+  const globalLockoutRemaining = await getGlobalLoginLockout();
+  if (globalLockoutRemaining > 0) {
+    return {
+      error: formatLockoutMessage(globalLockoutRemaining),
+      lockedOut: true,
+      retryAfterSeconds: globalLockoutRemaining,
+      lockId: Date.now(),
+    };
+  }
   const password = formData.get("password");
   if (typeof password !== "string" || !password)
     return { error: "Password is required" };
-  const globalLockoutRemaining = await getGlobalLoginLockout();
-  if (globalLockoutRemaining > 0) {
-    const minutes = Math.ceil(globalLockoutRemaining / 60);
-    return {
-      error: `Too many attempts. Try again in ${minutes} minute${
-        minutes === 1 ? "" : "s"
-      }.`,
-    };
-  }
-  const ip = await getClientIp();
-  const lockoutKey = `login:${ip}`;
-  const lockoutRemaining = await getLoginLockout(lockoutKey);
-  if (lockoutRemaining > 0) {
-    const minutes = Math.ceil(lockoutRemaining / 60);
-    return {
-      error: `Too many attempts. Try again in ${minutes} minute${
-        minutes === 1 ? "" : "s"
-      }.`,
-    };
-  }
   const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH;
   if (!adminPasswordHash) return { error: "Server configuration error" };
   const isValid = await bcrypt.compare(password, adminPasswordHash);
   if (!isValid) {
-    const [{ lockedOut: ipLockedOut }, { lockedOut: globalLockedOut }] =
-      await Promise.all([
-        recordLoginFailure(lockoutKey),
-        recordGlobalLoginFailure(),
-      ]);
-    return {
-      error:
-        ipLockedOut || globalLockedOut
-          ? "Too many attempts. Try again in 15 minutes."
-          : "Incorrect password",
-    };
+    const { lockedOut, retryAfterSeconds } = await recordGlobalLoginFailure();
+    return lockedOut
+      ? {
+          error: formatLockoutMessage(retryAfterSeconds),
+          lockedOut: true,
+          retryAfterSeconds,
+          lockId: Date.now(),
+        }
+      : { error: "Incorrect password" };
   }
-  await Promise.all([
-    clearLoginFailures(lockoutKey),
-    clearGlobalLoginFailures(),
-  ]);
+  await clearGlobalLoginFailures();
+  const ip = await getClientIp();
   const userAgent = (await headers()).get("user-agent") || undefined;
   const token = await createAdminSession({ ip, userAgent });
   const cookieStore = await cookies();
