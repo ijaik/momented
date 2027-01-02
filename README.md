@@ -99,12 +99,12 @@ curl -L "https://momented.vercel.app/api/v1/photos/random?download=true"
 
 ### Supported Query Parameters
 
-| Parameter     | Type                      | Default | Description                                                                  |
-| :------------ | :------------------------ | :------ | :--------------------------------------------------------------------------- |
-| `orientation` | `portrait` \| `landscape` | `none`  | Filters photos by aspect ratio/orientation.                                  |
-| `redirect`    | `boolean`                 | `false` | When `true`, returns a `302` redirect directly to the optimized CDN image.   |
-| `raw`         | `boolean`                 | `false` | When paired with `redirect=true`, redirects to the uncompressed master file. |
-| `download`    | `boolean`                 | `false` | When `true`, redirects with an attachment header for instant file download.  |
+| Parameter     | Type                      | Default | Description                                                                                |
+| :------------ | :------------------------ | :------ | :----------------------------------------------------------------------------------------- |
+| `orientation` | `portrait` \| `landscape` | `none`  | Filters photos by aspect ratio/orientation.                                                |
+| `redirect`    | `boolean`                 | `false` | When `true` or `1`, returns a `302` redirect directly to the optimized 1600px JPEG image.  |
+| `raw`         | `boolean`                 | `false` | When `true` or `1` paired with `redirect=true`, redirects to the uncompressed master file. |
+| `download`    | `boolean`                 | `false` | When `true` or `1`, redirects with a signed attachment header for instant file download.   |
 
 Visit [`/developers`](https://momented.vercel.app/developers) for the interactive documentation, sample payloads, and query builder.
 
@@ -205,7 +205,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser. The studio 
 Momented maintains a strict zero-error policy across typechecking, linting, and automated unit testing:
 
 ```bash
-# Run the complete test suite (65 tests across 8 suites)
+# Run the complete test suite (82 tests across 10 suites)
 bun test
 
 # Typecheck TypeScript definitions
@@ -236,7 +236,7 @@ bun run check
 │   │   ├── (main)/             # Public pages (gallery, photo detail, hub, developers)
 │   │   ├── admin/              # Studio editorial CMS & authentication
 │   │   ├── api/v1/             # Public Wallpaper API endpoint routes
-│   │   └── proxy.ts            # Next.js Edge proxy for session protection & URL cleansing
+│   │   └── walk/               # Three.js 3D curved gallery exhibition
 │   ├── components/             # Shared UI components (masonry, lightbox, buttons, toast)
 │   ├── config/                 # Site configuration and Cloudinary folder mappings
 │   ├── lib/
@@ -245,6 +245,7 @@ bun run check
 │   │   ├── cloudinary/         # Cloudinary SDK client & signed upload handling
 │   │   ├── db/                 # Supabase client, query pools, and mutations
 │   │   └── utils/              # Metadata, date, EXIF formatting, & JSON-LD helpers
+│   ├── proxy.ts                # Next.js proxy for admin session protection & URL cleansing
 │   └── types/                  # TypeScript database & application entity interfaces
 ├── supabase/                   # Supabase database schema & configuration
 │   └── schema.sql              # Complete database DDL, functions, seed data & RLS policies

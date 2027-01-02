@@ -42,8 +42,8 @@ console.log("License:", data.license.name);`;
 <img
   src="${baseUrl}/api/v1/photos/random?redirect=true"
   alt="Momented Photograph"
-  width="1920"
-  height="1080"
+  width="1600"
+  height="900"
   loading="lazy"
 />`;
   const shellExample = `#!/usr/bin/env bash
@@ -64,9 +64,9 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
     "title": "Evening Horizon",
     "description": "Quiet sunlight breaking through evening clouds.",
     "image": {
-      "url": "https://res.cloudinary.com/momented/image/upload/f_auto,c_limit,w_1920,q_auto/v12345/photo.jpg",
-      "wallpaper_url": "https://res.cloudinary.com/momented/image/upload/f_auto,c_limit,w_1920,q_auto/v12345/photo.jpg",
-      "thumbnail_url": "https://res.cloudinary.com/momented/image/upload/f_auto,c_limit,w_640,q_auto/v12345/photo.jpg",
+      "url": "https://res.cloudinary.com/momented/image/upload/c_limit,f_auto,q_auto,w_1920/v12345/photo.jpg",
+      "wallpaper_url": "https://res.cloudinary.com/momented/image/upload/c_limit,f_auto,q_auto,w_1920/v12345/photo.jpg",
+      "thumbnail_url": "https://res.cloudinary.com/momented/image/upload/c_limit,f_auto,q_auto,w_640/v12345/photo.jpg",
       "raw_url": "https://res.cloudinary.com/momented/image/upload/v12345/photo.jpg",
       "fallback_url": "${baseUrl}/fallback-photos/fallback-landscape.jpg",
       "width": 4032,
@@ -241,8 +241,8 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
                         <code className="text-ink font-mono font-medium">
                           1
                         </code>
-                        , returns an HTTP 302 redirect directly to the fast
-                        1920px Full HD wallpaper stream.
+                        , returns an HTTP 302 redirect directly to the optimized
+                        1600px JPEG wallpaper stream.
                       </td>
                     </tr>
                     <tr>
@@ -259,7 +259,7 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
                           redirect=true
                         </code>
                         , redirects to the uncompressed original camera file
-                        rather than the optimized 1920px stream.
+                        rather than the optimized 1600px JPEG stream.
                       </td>
                     </tr>
                     <tr>
@@ -272,9 +272,13 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
                         When{" "}
                         <code className="text-ink font-mono font-medium">
                           true
+                        </code>{" "}
+                        or{" "}
+                        <code className="text-ink font-mono font-medium">
+                          1
                         </code>
-                        , returns an HTTP 302 redirect with attachment headers
-                        to trigger a native file download.
+                        , returns an HTTP 302 redirect with a signed attachment
+                        header to trigger a native file download.
                       </td>
                     </tr>
                   </tbody>
@@ -386,11 +390,16 @@ echo "New wallpaper downloaded to $WALLPAPER_DIR/daily-wallpaper.jpg"`;
                   Responses are cached globally at Vercel&apos;s edge network
                   for 60 seconds (
                   <code className="text-ink font-mono font-medium">
-                    s-maxage=60
+                    max-age=60, s-maxage=60, stale-while-revalidate=3600
                   </code>
-                  ). Cache hits are served near-instantaneously (~10ms) and
-                  reflect the rate-limit header snapshot of the initial cache
-                  fill without decrementing your IP address&apos;s hourly quota.
+                  ), or{" "}
+                  <code className="text-ink font-mono font-medium">
+                    s-maxage=15
+                  </code>{" "}
+                  in fallback mode. Cache hits are served near-instantaneously
+                  (~10ms) and reflect the rate-limit header snapshot of the
+                  initial cache fill without decrementing your IP address&apos;s
+                  hourly quota.
                 </p>
               </div>
             </div>

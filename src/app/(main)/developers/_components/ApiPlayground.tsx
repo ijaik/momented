@@ -219,9 +219,9 @@ export default function ApiPlayground({ baseUrl }: { baseUrl: string }) {
           {mode === "redirect" && (
             <p>
               <strong className="text-ink">Redirect Mode:</strong> Returns an
-              HTTP 302 redirect directly to the fast, Full HD (1920px) optimized
-              WebP/AVIF Cloudinary stream. Ideal for wallpaper changer scripts,
-              Raycast, and HTML &lt;img&gt; tags.
+              HTTP 302 redirect directly to the optimized 1600px JPEG Cloudinary
+              stream. Ideal for wallpaper changer scripts, Raycast, and HTML
+              &lt;img&gt; tags.
             </p>
           )}
           {mode === "raw" && (
